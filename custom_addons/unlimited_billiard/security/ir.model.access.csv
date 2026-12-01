@@ -1,7 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_ub_serah_terima_kitchen,ub.serah.terima.shift kitchen,model_ub_serah_terima_shift,group_ub_kitchen,1,1,1,1
 access_ub_detail_serah_terima_kitchen,ub.detail.serah.terima kitchen,model_ub_detail_serah_terima,group_ub_kitchen,1,1,1,1
-access_ub_orderpoint_admin,stock.warehouse.orderpoint admin (UC-19 Order Once),stock.model_stock_warehouse_orderpoint,group_ub_admin,1,1,0,0
 access_ub_keanggotaan_admin,ub.keanggotaan admin,model_ub_keanggotaan,group_ub_admin,1,0,0,0
 access_ub_keanggotaan_manajer,ub.keanggotaan manajer,model_ub_keanggotaan,group_ub_manajer,1,1,1,1
 access_ub_keanggotaan_owner,ub.keanggotaan owner,model_ub_keanggotaan,group_ub_owner,1,0,0,0

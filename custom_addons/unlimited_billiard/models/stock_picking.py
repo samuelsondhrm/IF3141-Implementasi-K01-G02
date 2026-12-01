@@ -120,7 +120,17 @@ class StockWarehouseOrderpoint(models.Model):
 
     def action_replenish(self, force_to_max=False):
         cek_peran(self.env, ADMIN, pesan=_("Draf PO dari Replenishment dibuat oleh Admin; Kitchen hanya memantau."))
-        return super().action_replenish(force_to_max=force_to_max)
+        # sudo setelah cek peran: Odoo ikut menulis/menghapus aturan manual sementara, sedangkan Admin hanya
+        # boleh membaca aturan stok minimum (master data Manajer). PO yang terbentuk tetap draf.
+        return super(StockWarehouseOrderpoint, self.sudo().with_context(ub_jaga_aturan=True)).action_replenish(
+            force_to_max=force_to_max)
+
+    def unlink(self):
+        # Bawaan Order Once menghapus aturan manual buatan superuser yang qty_to_order-nya 0; aturan stok
+        # minimum data master (min/max terisi) bukan aturan sementara dan harus tetap ada.
+        if self.env.context.get("ub_jaga_aturan"):
+            self = self.filtered(lambda o: not (o.product_min_qty or o.product_max_qty))
+        return super(StockWarehouseOrderpoint, self).unlink()
 
     def action_replenish_auto(self):
         cek_peran(self.env, MANAJER, pesan=_("Pengadaan otomatis hanya dapat diaktifkan Manajer Operasional."))
