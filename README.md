@@ -20,17 +20,19 @@ Kelompok **G02**, kelas **K01**.
 
 Unlimited Billiard & Cafe sudah memiliki POS yang mencatat waktu bermain dan pesanan. Namun data POS itu terputus dari stok Kitchen, pembelian, dan rekap kas. Akibatnya Manajer harus merekonsiliasi secara manual sebelum penggajian, stok tidak diketahui secara *real-time*, dan selisih kas tidak bisa ditelusuri ke *shift* tertentu. **Sistem Informasi Operasional Terintegrasi berbasis Odoo Community** (solusi SL-01) menyatukan pencatatan itu dalam satu basis data. Fungsi POS lama (*open table* per menit, tagihan gabungan) dipindahkan ke platform baru, bukan diciptakan dari nol.
 
-Sistem dibangun di atas Odoo 17.0 Community dengan modul standar `point_of_sale`, `pos_restaurant`, `pos_loyalty`, `pos_mrp`, `purchase_stock`, `contacts`, dan `l10n_id`. Pesanan F&B per meja, tiket Kitchen, pemotongan stok sesuai resep, pembelian dengan persetujuan Manajer, rekap kas per *shift*, program poin, dan laporan memakai fitur bawaan yang dikonfigurasi. Kebutuhan yang langsung menjawab akar masalah dan tidak tersedia di Odoo dibuat sebagai satu modul kustom, `custom_addons/unlimited_billiard`, yang juga memuat seluruh data awal dan akun demo. Modul ini berisi:
+Sistem dibangun di atas Odoo 17.0 Community dengan modul standar `point_of_sale`, `pos_restaurant`, `pos_loyalty`, `pos_mrp`, `purchase_stock`, `contacts`, dan `l10n_id`. Pesanan F&B per meja, resep (BoM kit), pembelian dengan persetujuan Manajer, sesi kas, program poin, dan laporan memakai fitur bawaan yang dikonfigurasi. Kebutuhan yang tidak tersedia di Odoo dibuat sebagai satu modul kustom, `custom_addons/unlimited_billiard` (versi `17.0.2.0.0`, mengikuti M4 revisi final), yang juga memuat seluruh data awal dan akun demo. Modul ini berisi:
 
 | Fitur | Model / komponen | FR |
 |---|---|---|
-| Sesi meja: tombol *Mulai Sesi / Selesai Sesi* di POS, status meja di denah, biaya per menit, tarif Early Time / member dipilih otomatis dan dipecah per segmen jam | `ub.sesi.meja`, `static/src/sesi_meja_button.*`, `static/src/denah_status_meja.*` | FR-08, FR-13 |
-| *Stock opname* Kitchen: draf → ajukan → validasi/kembalikan oleh Manajer, % selisih dalam rupiah | `ub.stock.opname`, `ub.stock.opname.line` | FR-04 |
-| Serah terima *shift* Kitchen untuk bahan kritis | `ub.serah.terima.shift`, `ub.detail.serah.terima` | FR-05 |
-| Keanggotaan 1 bulan (otomatis saat dibayar di POS), *cron* kedaluwarsa, persetujuan data, anonimisasi | `ub.keanggotaan`, ekstensi `res.partner` | FR-12 |
-| No. faktur pemasok wajib sebelum *Receipt* divalidasi | ekstensi `stock.picking` | FR-07 |
-| Tiket Kitchen disimpan sebagai gambar (printer disimulasikan) | `controllers/kitchen_ticket.py` | FR-02 |
-| Konfigurasi: semua PO butuh persetujuan, stok POS dipotong saat pesanan lunas, ubah harga/diskon POS hanya untuk manajer, pecahan uang Rupiah untuk *cash control*, data demo | `data/`, `views/settings_views.xml` | FR-03, FR-07, FR-10, FR-13 |
+| Empat peran bisnis (Owner baca-saja, Admin, Kitchen, Manajer Operasional); batas Owner ditegakkan di server; audit perubahan peran; Manajer tidak bisa memberi hak Administrator teknis | `security/ub_security.xml`, `models/akses.py`, `ub.audit.akses` | FR-14, FR-11 |
+| **Simpan Pesanan**: butir tersimpan di server dan bahan resep langsung dipotong (per butir, tepat sekali) sebelum tiket dikirim dan sebelum bayar; tambah/kurang qty memotong/mengembalikan selisihnya; batal setelah diolah tidak mengembalikan bahan | `ub.item.pesanan`, `ub.mutasi.stok`, `static/src/simpan_pesanan.*` | FR-01, FR-03 |
+| Tiket Kitchen: record per tiket (butir baru/batal), status kirim + retry aman, cetak ulang bertanda **CETAK ULANG**, konfirmasi olah oleh Kitchen; printer disimulasikan (gambar) | `ub.tiket.kitchen`, `controllers/kitchen_ticket.py` | FR-02, FR-03 |
+| Sesi meja: tombol *Mulai/Selesai Sesi*, status meja di denah, tarif per segmen jam WIB, rincian segmen dibekukan saat sesi ditutup, satu sesi aktif per meja (index DB), tutup sesi aman diulang, pembayaran ditolak bila sesi belum beres | `ub.sesi.meja`, `ub.sesi.meja.segmen`, `static/src/sesi_meja_button.*`, `static/src/denah_status_meja.*` | FR-08, FR-09, FR-13 |
+| Kas per *shift*: kas awal wajib, selisih kas wajib keterangan, transaksi sesi tertutup terkunci, koreksi Manajer sebagai catatan kompensasi, rekap tunai/EDC/QRIS | ekstensi `pos.session`, `ub.koreksi.kas`, `ub.laporan.kas` | FR-10 |
+| Penerimaan barang: Kitchen mencatat qty, Admin mencocokkan faktur (nomor, qty, harga per baris) lalu validasi; harga pokok AVCO; PO ditolak Manajer dengan alasan kembali ke Draf | ekstensi `stock.picking`, `stock.move`, `purchase.order` | FR-07, FR-06 |
+| *Stock opname* Kitchen (terkunci setelah diajukan, validasi tepat sekali) dan serah terima *shift* (penanda bermasalah, final terkunci) | `ub.stock.opname`, `ub.serah.terima.shift` | FR-04, FR-05 |
+| Pelanggan & keanggotaan: persetujuan data di semua jalur (menu, POS, API), nomor ponsel unik, keanggotaan per pembayaran (perpanjangan disambung), poin 1/Rp10.000 dibulatkan ke bawah dan dibukukan sekali, riwayat poin; anonimisasi lewat permintaan → keputusan Manajer, *cron* retensi (nonaktif sampai durasi ditetapkan) | `ub.keanggotaan`, ekstensi `res.partner`, `ub.riwayat.poin`, `ub.permintaan.anonimisasi` | FR-12 |
+| Laporan Owner/Manajer: rekap kas per shift, penjualan, pembelian, selisih *stock opname*, keanggotaan, saldo & riwayat poin (filter + export) | menu **Unlimited Billiard › Laporan** | FR-11 |
 
 ## Cara Menjalankan
 
@@ -74,20 +76,28 @@ Langkah 2 harus dijalankan **sebelum** `docker compose up -d`. Container `web` m
 
 ## Akun Demo
 
-Semua akun memakai kata sandi **`unlimited123`** (hanya untuk lingkungan demo).
+Semua akun memakai kata sandi **`unlimited123`** (hanya untuk lingkungan demo; diset saat instalasi, tidak di-reset saat upgrade). Setiap akun bisnis memegang satu grup di kategori **Unlimited Billiard & Cafe** (Settings › Users).
 
-| Aktor | Login | Nama | Akses utama |
-|---|---|---|---|
-| A-01 Admin (siang) | `rina.admin` | Rina Kartika | POS, pelanggan, *Receipt*, draf PO |
-| A-01 Admin (malam) | `dimas.admin` | Dimas Pratama | sama dengan Rina |
-| A-02 Kitchen (siang) | `ujang.kitchen` | Ujang Suherman | *stock opname*, serah terima, *Replenishment* |
-| A-02 Kitchen (malam) | `fajar.kitchen` | Fajar Nugraha | sama dengan Ujang |
-| A-03 Manajer Operasional | `bayu.manajer` | Bayu Santoso | validasi *stock opname*, *Approve Order*, ubah harga POS, anonimkan pelanggan, hak akses |
-| A-04 Owner | `hendra.owner` | Hendra Wijaya | laporan POS, Inventory, Purchase |
+| Aktor | Login | Nama | Grup | Akses utama |
+|---|---|---|---|---|
+| A-01 Admin (siang) | `rina.admin` | Rina Kartika | Admin | POS (Simpan Pesanan, Order, bayar), pelanggan & permintaan anonimisasi, draf PO, cocokkan faktur & validasi *Receipt*, cetak ulang tiket |
+| A-01 Admin (malam) | `dimas.admin` | Dimas Pratama | Admin | sama dengan Rina |
+| A-02 Kitchen (siang) | `ujang.kitchen` | Ujang Suherman | Kitchen | *stock opname*, serah terima, tiket & konfirmasi olah, isi qty diterima, pantau stok/*Replenishment* |
+| A-02 Kitchen (malam) | `fajar.kitchen` | Fajar Nugraha | Kitchen | sama dengan Ujang |
+| A-03 Manajer Operasional | `bayu.manajer` | Bayu Santoso | Manajer Operasional | semua akses operasional + *Approve*/tolak PO, validasi *stock opname*, koreksi sesi kas, keputusan anonimisasi, ubah harga, master data, peran pengguna bisnis |
+| A-04 Owner | `hendra.owner` | Hendra Wijaya | Owner (baca-saja) | hanya **Unlimited Billiard › Laporan** (baca, filter, export); tidak bisa mengubah data dan tidak bisa membaca stok/pemakaian bahan |
 | Akun nonaktif (uji FR-14) | `lina.admin` | Lina Marlina | tidak bisa login |
 | Administrator teknis | `admin` | — | kata sandi `admin`, hanya untuk pemeliharaan |
 
 Pelanggan demo: Andi Saputra (member aktif), Sinta Maharani (member kedaluwarsa), Rizky Ramadhan (bukan member), Pelanggan Umum.
+
+## Alur Pesanan (Simpan → Order → Bayar)
+
+1. Admin memilih meja, menekan **Mulai Sesi**, lalu menambah menu.
+2. **Simpan Pesanan** mengirim pesanan ke server. Notifikasi "Pesanan tersimpan" baru muncul setelah server menjawab; saat itu bahan resep sudah dipotong (lihat **Unlimited Billiard › Operasional › Mutasi Bahan POS**). Bila koneksi putus, POS menampilkan "Pesanan belum tersimpan … stok BELUM dipotong" dan tiket tidak dikirim.
+3. **Order** selalu menyimpan dulu, baru mengirim tiket ke Kitchen. Bila tiket gagal, perubahan tidak ditandai terkirim; tekan **Order** lagi (tiket yang sama dipakai ulang, stok tidak berubah).
+4. Kitchen membuka **Unlimited Billiard › Operasional › Tiket Kitchen** dan menekan **Tandai Sudah Diolah**. Pengurangan/hapus butir sebelum diolah mengembalikan bahan; setelah diolah tidak.
+5. **Selesai Sesi** menambah baris Sewa Meja beserta rincian segmen tarif. Bila koneksi putus setelah sesi ditutup, tombol berubah menjadi **Tagihkan Sewa**. Pembayaran ditolak server bila sesi masih berjalan, sewa belum/berlebih ditagih, atau pembayaran kurang.
 
 ## Perintah Lain
 
@@ -96,7 +106,7 @@ Pelanggan demo: Andi Saputra (member aktif), Sinta Maharani (member kedaluwarsa)
 | Lihat log | `docker compose logs -f web` |
 | Berhenti (data tetap) | `docker compose down` |
 | Berhenti dan **menghapus data** | `docker compose down -v` |
-| Upgrade modul setelah `git pull` | `docker compose run --rm web odoo -d odoo_app -u unlimited_billiard --stop-after-init` lalu `docker compose restart web` |
+| Upgrade modul setelah `git pull` | backup dulu (`scripts/export_db.sh`), `docker compose stop web`, `docker compose run --rm web odoo -d odoo_app -u unlimited_billiard --stop-after-init`, lalu `docker compose up -d` |
 | Jalankan test modul | `docker compose run --rm web odoo -d odoo_test -i unlimited_billiard --test-enable --test-tags /unlimited_billiard --stop-after-init --without-demo=all` |
 | Backup / restore database | `scripts/export_db.sh`, `scripts/import_db.sh` (Windows: `.cmd`) |
 
@@ -104,22 +114,28 @@ Catatan:
 
 - Gunakan `docker compose run --rm web odoo ...`, bukan `exec`, karena hanya `run` yang memakai koneksi database dari `.env`.
 - Untuk menjalankan test kedua kalinya pada `odoo_test` yang sama, ganti `-i` dengan `-u`. Di Git Bash Windows, awali dengan `MSYS_NO_PATHCONV=1` agar `/unlimited_billiard` tidak diubah menjadi path Windows.
+- Uji coba tanpa menyentuh database kerja: tambahkan `-p <nama_lain>` (mis. `docker compose -p ubuji run --rm web odoo -d ub_uji ...`) supaya volume dan database terpisah.
+- **Upgrade dari 17.0.1.x** (migrasi `migrations/17.0.2.0.0`): akun demo dipindah ke satu grup bisnis (hak berlebih lama, mis. Owner = Inventory/Purchase Administrator, dicabut), ACL lama dihapus, akun demo tanpa email/kata sandi dilengkapi, kata sandi yang sudah ada tidak diubah. Pesanan lunas lama tidak dipotong ulang; pesanan draf lama dipotong bahannya saat disimpan/dibayar berikutnya (jumlahnya tercatat di log upgrade). Nomor ponsel ganda pada data lama ditandai `ub_duplikat_legacy`, tidak digabung otomatis.
 
 ## Batasan Implementasi
 
-- Berjalan lokal di Docker. Rancangan produksi (VPS, M3 TW-05/AR-02) belum di-*deploy*, jadi QR-03 (POS luring) dan QR-04 (kinerja cetak) belum diuji.
-- Printer Kitchen disimulasikan: tiket disimpan sebagai gambar di menu **Point of Sale › Orders › Tiket Kitchen**. Alamat printer diset ke `localhost:8069`; bila `ODOO_PORT` diubah, ubah juga *Proxy IP* Printer Kitchen.
-- Odoo Community tidak punya peran baca-saja, jadi Owner memakai hak manajer Inventory/Purchase dan dimitigasi lewat SOP + jejak *chatter*.
+- Berjalan lokal di Docker. Rancangan produksi (VPS, M3 TW-05/AR-02) belum di-*deploy*, jadi QR-03 (POS luring) dan QR-04 (kinerja cetak) belum diuji. Saat luring, POS tidak bisa menyimpan pesanan ke server, sehingga stok tidak dipotong dan tiket tidak dikirim sampai koneksi kembali.
+- Printer Kitchen disimulasikan: tiket disimpan sebagai gambar di **Unlimited Billiard › Operasional › Tiket Kitchen**. Alamat printer diset ke `localhost:8069`; bila `ODOO_PORT` diubah, ubah juga *Proxy IP* Printer Kitchen.
+- Patch JS POS (Simpan Pesanan, tiket, consent pelanggan, tagih ulang sewa) sudah dicek sintaks dan API Odoo 17-nya, tetapi belum diuji lewat *browser tour* otomatis (image Odoo tanpa Chrome); perilaku servernya teruji lewat test otomatis. Uji manual POS ada di handoff QA.
+- Alasan pembatalan butir dari POS dicatat sebagai teks standar ("Dikurangi/dihapus dari pesanan POS") beserta akun dan waktunya; POS bawaan tidak meminta alasan per butir.
+- Kas seharusnya mengikuti rumus Odoo 17: saldo dihitung sesi sebelumnya + transaksi tunai sesi ini; koreksi Manajer adalah catatan kompensasi (tidak membuat jurnal akuntansi baru).
+- Durasi retensi data pelanggan belum ditetapkan: parameter `unlimited_billiard.retensi_bulan` = 0 (nonaktif). Anonimisasi tidak menjangkau backup database/filestore di luar Odoo.
+- Refund pesanan memakai jalur retur stok bawaan Odoo; poin refund dikurangi tanpa membuat saldo negatif.
 
 ## Kesimpulan dan Saran
 
 ### Kesimpulan
 
-1. **Data operasional tidak lagi terputus.** Pesanan meja, sewa meja, parkir, dan pembayaran tercatat dalam satu POS yang langsung memotong stok bahan sesuai resep saat pesanan lunas. Pembelian, penerimaan barang, dan laporan memakai basis data yang sama, sehingga Manajer tidak perlu merekonsiliasi penjualan dengan pemakaian bahan secara manual (PR-03).
+1. **Data operasional tidak lagi terputus.** Pesanan meja, sewa meja, parkir, dan pembayaran tercatat dalam satu POS yang memotong stok bahan sesuai resep saat butir disimpan, tepat sekali per butir. Pembelian, penerimaan barang, dan laporan memakai basis data yang sama, sehingga Manajer tidak perlu merekonsiliasi penjualan dengan pemakaian bahan secara manual (PR-03).
 2. **Selisih kas dapat ditelusuri per *shift*.** Setiap sesi kasir mencatat kas awal, kas akhir, dan selisihnya atas nama kasir yang bertugas (FR-10).
 3. **Stok Kitchen menjadi *real-time* dan serah terima menjadi baku.** *Stock opname* dengan validasi Manajer, serah terima *shift* untuk bahan kritis, dan peringatan stok minimum yang langsung membuat draf PO menjawab PR-05.
 4. **Tarif dan keanggotaan berjalan otomatis.** Sesi meja menghitung biaya per menit dan memilih tarif Early Time atau member sendiri, sehingga promo jam siang dan manfaat member konsisten tanpa ubah harga manual (PE-01).
-5. **Hak akses per peran** (Admin, Kitchen, Manajer Operasional, Owner) membatasi tindakan sensitif seperti mengubah harga, memvalidasi *stock opname*, dan menyetujui PO.
+5. **Hak akses per peran** (Admin, Kitchen, Manajer Operasional, Owner baca-saja) ditegakkan di server, termasuk untuk panggilan RPC, sehingga tindakan sensitif seperti mengubah harga, memvalidasi *stock opname*, menyetujui PO, dan menganonimkan pelanggan tidak bisa dilewati lewat antarmuka.
 
 Pendekatan *hybrid* (memakai fitur standar Odoo dan hanya mengustom yang menjawab akar masalah) membuat seluruh FR-01 s.d. FR-14 dapat direalisasikan dengan satu modul kustom. Masalah ketergantungan pada Manajer (PR-01) dan *booking*/daftar tunggu (PR-04) berada di luar lingkup sistem.
 
@@ -127,7 +143,7 @@ Pendekatan *hybrid* (memakai fitur standar Odoo dan hanya mengustom yang menjawa
 
 1. *Deploy* ke VPS sesuai rancangan produksi dan uji POS luring (QR-03) serta kinerja cetak (QR-04) di perangkat kasir sebenarnya.
 2. Hubungkan printer Kitchen fisik melalui IoT Box atau *proxy* ESC/POS untuk menggantikan tiket yang saat ini disimpan sebagai gambar.
-3. Tambahkan peran baca-saja untuk Owner lewat modul kustom (grup + *access rule* baca saja) agar tidak perlu bergantung pada mitigasi SOP.
+3. Tetapkan durasi retensi data pelanggan bersama Owner, lalu isi parameter `unlimited_billiard.retensi_bulan`.
 4. Kembangkan modul *booking* meja dan daftar tunggu (PR-04) sebagai tahap berikutnya, memanfaatkan data sesi meja yang sudah ada.
 5. Atur bahasa antarmuka ke Bahasa Indonesia dan format Rupiah tanpa desimal saat *go-live* (sebelum ada transaksi), karena jumlah desimal mata uang tidak bisa dikurangi setelah ada jurnal.
 
