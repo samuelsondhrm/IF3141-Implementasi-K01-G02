@@ -33,10 +33,10 @@
                     <button name="action_ajukan" type="object" string="Ajukan Validasi" class="btn-primary"
                             invisible="status != 'draf' or not id"/>
                     <button name="action_validasi" type="object" string="Validasi" class="btn-primary"
-                            groups="stock.group_stock_manager" invisible="status != 'menunggu_validasi'"
+                            groups="unlimited_billiard.group_ub_manajer" invisible="status != 'menunggu_validasi'"
                             confirm="Stok Kitchen akan disesuaikan dengan jumlah fisik. Lanjutkan?"/>
                     <button name="action_kembalikan" type="object" string="Kembalikan"
-                            groups="stock.group_stock_manager" invisible="status != 'menunggu_validasi'"/>
+                            groups="unlimited_billiard.group_ub_manajer" invisible="status != 'menunggu_validasi'"/>
                     <button name="action_ke_draf" type="object" string="Perbaiki (Kembali ke Draf)"
                             class="btn-primary" invisible="status != 'dikembalikan'"/>
                     <field name="status" widget="statusbar" statusbar_visible="draf,menunggu_validasi,tervalidasi"/>
@@ -125,5 +125,5 @@
 
     <menuitem id="menu_ub_stock_opname" name="Stock Opname"
               parent="stock.menu_stock_adjustments" action="ub_stock_opname_action"
-              groups="stock.group_stock_user" sequence="15"/>
+              groups="unlimited_billiard.group_ub_kitchen" sequence="15"/>
 </odoo>

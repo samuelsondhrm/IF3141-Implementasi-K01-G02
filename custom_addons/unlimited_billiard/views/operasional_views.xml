@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===== R-06 Permintaan Anonimisasi (FR-12 op. 8, UC-13) ===== -->
+    <record id="ub_permintaan_anonimisasi_view_tree" model="ir.ui.view">
+        <field name="name">ub.permintaan.anonimisasi.tree</field>
+        <field name="model">ub.permintaan.anonimisasi</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="sumber"/>
+                <field name="diminta_oleh"/>
+                <field name="waktu_permintaan"/>
+                <field name="diputus_oleh" optional="show"/>
+                <field name="status" widget="badge" decoration-warning="status == 'menunggu'"
+                       decoration-success="status == 'disetujui'" decoration-danger="status == 'ditolak'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_permintaan_anonimisasi_view_form" model="ir.ui.view">
+        <field name="name">ub.permintaan.anonimisasi.form</field>
+        <field name="model">ub.permintaan.anonimisasi</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_setujui" type="object" string="Setujui &amp; Anonimkan" class="btn-primary"
+                            groups="unlimited_billiard.group_ub_manajer" invisible="status != 'menunggu' or not id"
+                            confirm="Nama, nomor ponsel, email, dan alamat pelanggan dihapus permanen. Riwayat transaksi tetap. Lanjutkan?"/>
+                    <button name="action_tolak" type="object" string="Tolak"
+                            groups="unlimited_billiard.group_ub_manajer" invisible="status != 'menunggu' or not id"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="partner_id" options="{'no_create': True}" readonly="id"/>
+                            <field name="verifikasi_identitas" readonly="status != 'menunggu'" required="not id"/>
+                            <field name="alasan" readonly="status != 'menunggu'"/>
+                            <field name="sumber"/>
+                        </group>
+                        <group>
+                            <field name="diminta_oleh"/>
+                            <field name="waktu_permintaan"/>
+                            <field name="diputus_oleh"/>
+                            <field name="waktu_keputusan"/>
+                            <field name="alasan_keputusan" readonly="status != 'menunggu'"
+                                   placeholder="Wajib diisi Manajer bila menolak"/>
+                        </group>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="ub_permintaan_anonimisasi_action" model="ir.actions.act_window">
+        <field name="name">Permintaan Anonimisasi</field>
+        <field name="res_model">ub.permintaan.anonimisasi</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada permintaan anonimisasi</p>
+            <p>Admin mencatat permintaan pelanggan yang identitasnya sudah diverifikasi; Manajer Operasional menyetujui atau menolak.</p>
+        </field>
+    </record>
+
+    <!-- ===== R-07 Koreksi dan Rekap Kas (FR-10, UC-05/12) ===== -->
+    <record id="ub_koreksi_kas_view_tree" model="ir.ui.view">
+        <field name="name">ub.koreksi.kas.tree</field>
+        <field name="model">ub.koreksi.kas</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="session_id"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="nilai_sebelum"/>
+                <field name="nilai_sesudah"/>
+                <field name="selisih_koreksi" sum="Total"/>
+                <field name="alasan"/>
+                <field name="dibuat_oleh"/>
+                <field name="waktu"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_koreksi_kas_view_form" model="ir.ui.view">
+        <field name="name">ub.koreksi.kas.form</field>
+        <field name="model">ub.koreksi.kas</field>
+        <field name="arch" type="xml">
+            <form edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="session_id" options="{'no_create': True}" readonly="id"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="nilai_sebelum"/>
+                            <field name="nilai_sesudah" readonly="id"/>
+                            <field name="selisih_koreksi"/>
+                        </group>
+                        <group>
+                            <field name="alasan" readonly="id"/>
+                            <field name="dibuat_oleh"/>
+                            <field name="waktu"/>
+                        </group>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="ub_koreksi_kas_action" model="ir.actions.act_window">
+        <field name="name">Koreksi Sesi Kas</field>
+        <field name="res_model">ub.koreksi.kas</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <record id="pos_session_form_ub_kas" model="ir.ui.view">
+        <field name="name">pos.session.form.ub.kas</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Rekap Penutupan (FR-10)" invisible="state != 'closed'">
+                    <field name="ub_kas_seharusnya"/>
+                    <field name="ub_selisih_kas"/>
+                    <field name="closing_notes" readonly="1"/>
+                    <field name="ub_koreksi_ids" readonly="1">
+                        <tree>
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="nilai_sebelum"/>
+                            <field name="nilai_sesudah"/>
+                            <field name="selisih_koreksi"/>
+                            <field name="alasan"/>
+                            <field name="dibuat_oleh"/>
+                            <field name="waktu"/>
+                        </tree>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="ub_laporan_kas_view_tree" model="ir.ui.view">
+        <field name="name">ub.laporan.kas.tree</field>
+        <field name="model">ub.laporan.kas</field>
+        <field name="arch" type="xml">
+            <tree create="0" decoration-danger="selisih_akhir != 0">
+                <field name="sesi"/>
+                <field name="kasir" optional="hide"/>
+                <field name="user_id"/>
+                <field name="start_at"/>
+                <field name="stop_at"/>
+                <field name="state"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="kas_awal"/>
+                <field name="tunai" sum="Total"/>
+                <field name="edc" sum="Total"/>
+                <field name="qris" sum="Total"/>
+                <field name="lainnya" sum="Total" optional="hide"/>
+                <field name="total" sum="Total"/>
+                <field name="kas_seharusnya"/>
+                <field name="kas_dihitung"/>
+                <field name="selisih_kas" sum="Total"/>
+                <field name="koreksi" sum="Total"/>
+                <field name="selisih_akhir" sum="Total"/>
+                <field name="keterangan"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_laporan_kas_view_pivot" model="ir.ui.view">
+        <field name="name">ub.laporan.kas.pivot</field>
+        <field name="model">ub.laporan.kas</field>
+        <field name="arch" type="xml">
+            <pivot string="Rekap Kas per Shift">
+                <field name="start_at" type="row" interval="day"/>
+                <field name="tunai" type="measure"/>
+                <field name="edc" type="measure"/>
+                <field name="qris" type="measure"/>
+                <field name="total" type="measure"/>
+                <field name="selisih_akhir" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ub_laporan_kas_view_search" model="ir.ui.view">
+        <field name="name">ub.laporan.kas.search</field>
+        <field name="model">ub.laporan.kas</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="sesi"/>
+                <field name="user_id"/>
+                <filter name="filter_ditutup" string="Ditutup" domain="[('state', '=', 'closed')]"/>
+                <filter name="filter_selisih" string="Ada Selisih" domain="[('selisih_akhir', '!=', 0)]"/>
+                <filter name="filter_start" string="Tanggal" date="start_at"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_hari" string="Hari" context="{'group_by': 'start_at:day'}"/>
+                    <filter name="group_user" string="Admin" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ub_laporan_kas_action" model="ir.actions.act_window">
+        <field name="name">Rekap Kas per Shift</field>
+        <field name="res_model">ub.laporan.kas</field>
+        <field name="view_mode">tree,pivot</field>
+    </record>
+
+    <!-- ===== Laporan Owner/Manajer (FR-11, UC-23) ===== -->
+    <record id="ub_laporan_penjualan_action" model="ir.actions.act_window">
+        <field name="name">Laporan Penjualan</field>
+        <field name="res_model">report.pos.order</field>
+        <field name="view_mode">pivot,graph</field>
+        <field name="search_view_id" ref="point_of_sale.view_report_pos_order_search"/>
+        <field name="context">{'group_by_no_leaf': 1, 'group_by': []}</field>
+    </record>
+
+    <record id="ub_laporan_pembelian_action" model="ir.actions.act_window">
+        <field name="name">Laporan Pembelian</field>
+        <field name="res_model">purchase.report</field>
+        <field name="view_mode">pivot,graph</field>
+        <field name="context" eval="{'search_default_orders': 1}"/>
+    </record>
+
+    <record id="ub_laporan_selisih_opname_view_tree" model="ir.ui.view">
+        <field name="name">ub.laporan.selisih.opname.tree</field>
+        <field name="model">ub.laporan.selisih.opname</field>
+        <field name="arch" type="xml">
+            <tree create="0">
+                <field name="tanggal"/>
+                <field name="opname_id"/>
+                <field name="status"/>
+                <field name="bahan_id"/>
+                <field name="selisih_satuan"/>
+                <field name="uom_id"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="harga_pokok"/>
+                <field name="selisih_rupiah" sum="Total"/>
+                <field name="selisih_absolut" sum="Total"/>
+                <field name="persen_selisih_opname"/>
+                <field name="validator_id" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_laporan_selisih_opname_view_pivot" model="ir.ui.view">
+        <field name="name">ub.laporan.selisih.opname.pivot</field>
+        <field name="model">ub.laporan.selisih.opname</field>
+        <field name="arch" type="xml">
+            <pivot string="Selisih Stock Opname">
+                <field name="tanggal" type="row" interval="day"/>
+                <field name="selisih_absolut" type="measure"/>
+                <field name="persen_selisih_opname" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ub_laporan_selisih_opname_view_search" model="ir.ui.view">
+        <field name="name">ub.laporan.selisih.opname.search</field>
+        <field name="model">ub.laporan.selisih.opname</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="bahan_id"/>
+                <filter name="filter_tervalidasi" string="Tervalidasi" domain="[('status', '=', 'tervalidasi')]"/>
+                <filter name="filter_tanggal" string="Tanggal" date="tanggal"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_opname" string="Stock Opname" context="{'group_by': 'opname_id'}"/>
+                    <filter name="group_bahan" string="Bahan" context="{'group_by': 'bahan_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ub_laporan_selisih_opname_action" model="ir.actions.act_window">
+        <field name="name">Selisih Stock Opname</field>
+        <field name="res_model">ub.laporan.selisih.opname</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="context">{'search_default_filter_tervalidasi': 1}</field>
+    </record>
+
+    <record id="ub_laporan_keanggotaan_action" model="ir.actions.act_window">
+        <field name="name">Keanggotaan</field>
+        <field name="res_model">ub.keanggotaan</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="context">{'create': False, 'edit': False}</field>
+    </record>
+
+    <record id="ub_loyalty_card_view_tree" model="ir.ui.view">
+        <field name="name">loyalty.card.tree.ub</field>
+        <field name="model">loyalty.card</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0">
+                <field name="partner_id"/>
+                <field name="program_id"/>
+                <field name="points"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_laporan_poin_action" model="ir.actions.act_window">
+        <field name="name">Saldo Poin Loyalitas</field>
+        <field name="res_model">loyalty.card</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="ub_loyalty_card_view_tree"/>
+        <field name="domain">[('program_id.program_type', '=', 'loyalty')]</field>
+        <field name="context">{'create': False, 'edit': False}</field>
+    </record>
+
+    <record id="ub_riwayat_poin_view_tree" model="ir.ui.view">
+        <field name="name">ub.riwayat.poin.tree</field>
+        <field name="model">ub.riwayat.poin</field>
+        <field name="arch" type="xml">
+            <tree create="0">
+                <field name="waktu"/>
+                <field name="partner_id"/>
+                <field name="transaksi"/>
+                <field name="order_id" optional="hide"/>
+                <field name="jenis"/>
+                <field name="poin" sum="Total"/>
+                <field name="saldo_setelah"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_riwayat_poin_action" model="ir.actions.act_window">
+        <field name="name">Riwayat Poin</field>
+        <field name="res_model">ub.riwayat.poin</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <!-- ===== R-02 Mutasi Bahan POS (FR-03) ===== -->
+    <record id="ub_mutasi_stok_view_tree" model="ir.ui.view">
+        <field name="name">ub.mutasi.stok.tree</field>
+        <field name="model">ub.mutasi.stok</field>
+        <field name="arch" type="xml">
+            <tree create="0" decoration-info="jenis == 'kembali'" decoration-warning="jenis == 'batal_diolah'">
+                <field name="waktu"/>
+                <field name="referensi"/>
+                <field name="product_id"/>
+                <field name="jenis"/>
+                <field name="qty"/>
+                <field name="picking_id"/>
+                <field name="alasan"/>
+                <field name="user_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_mutasi_stok_view_form" model="ir.ui.view">
+        <field name="name">ub.mutasi.stok.form</field>
+        <field name="model">ub.mutasi.stok</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="referensi"/>
+                            <field name="order_id"/>
+                            <field name="product_id"/>
+                            <field name="jenis"/>
+                            <field name="qty"/>
+                        </group>
+                        <group>
+                            <field name="picking_id"/>
+                            <field name="alasan"/>
+                            <field name="user_id"/>
+                            <field name="waktu"/>
+                        </group>
+                    </group>
+                    <field name="move_ids">
+                        <tree>
+                            <field name="product_id"/>
+                            <field name="product_uom_qty" string="Qty"/>
+                            <field name="product_uom"/>
+                            <field name="location_id"/>
+                            <field name="location_dest_id"/>
+                            <field name="state"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ub_mutasi_stok_view_search" model="ir.ui.view">
+        <field name="name">ub.mutasi.stok.search</field>
+        <field name="model">ub.mutasi.stok</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="referensi"/>
+                <field name="order_id"/>
+                <field name="product_id"/>
+                <filter name="filter_kembali" string="Pengembalian" domain="[('jenis', '!=', 'potong')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_order" string="Pesanan" context="{'group_by': 'order_id'}"/>
+                    <filter name="group_menu" string="Menu" context="{'group_by': 'product_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ub_mutasi_stok_action" model="ir.actions.act_window">
+        <field name="name">Mutasi Bahan POS</field>
+        <field name="res_model">ub.mutasi.stok</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <record id="pos_order_form_ub_mutasi" model="ir.ui.view">
+        <field name="name">pos.order.form.ub.mutasi</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page name="ub_mutasi" string="Mutasi Bahan" invisible="not ub_mutasi_ids">
+                    <field name="ub_mutasi_ids" readonly="1">
+                        <tree>
+                            <field name="waktu"/>
+                            <field name="referensi"/>
+                            <field name="product_id"/>
+                            <field name="jenis"/>
+                            <field name="qty"/>
+                            <field name="picking_id"/>
+                            <field name="user_id"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ===== R-01 Audit Hak Akses (FR-14 op. 7) ===== -->
+    <record id="ub_audit_akses_view_tree" model="ir.ui.view">
+        <field name="name">ub.audit.akses.tree</field>
+        <field name="model">ub.audit.akses</field>
+        <field name="arch" type="xml">
+            <tree create="0">
+                <field name="waktu"/>
+                <field name="user_id"/>
+                <field name="aktor_id"/>
+                <field name="jenis"/>
+                <field name="perubahan"/>
+                <field name="aktif_sebelum" optional="hide"/>
+                <field name="aktif_sesudah"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_audit_akses_action" model="ir.actions.act_window">
+        <field name="name">Audit Hak Akses</field>
+        <field name="res_model">ub.audit.akses</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- ===== R-04 Faktur penerimaan & penolakan PO (FR-07, UC-20/21/22) ===== -->
+    <record id="purchase_order_form_ub_tolak" model="ir.ui.view">
+        <field name="name">purchase.order.form.ub.tolak</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='button_approve']" position="after">
+                <button name="action_ub_tolak" type="object" string="Tolak" invisible="state != 'to approve'"
+                        groups="unlimited_billiard.group_ub_manajer"/>
+            </xpath>
+            <xpath expr="//field[@name='partner_ref']" position="after">
+                <field name="ub_alasan_tolak" invisible="state not in ('to approve', 'draft') and not ub_alasan_tolak"
+                       readonly="state != 'to approve'" groups="unlimited_billiard.group_ub_admin"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ===== Menu utama Unlimited Billiard ===== -->
+    <menuitem id="menu_ub_root" name="Unlimited Billiard" sequence="5"
+              web_icon="point_of_sale,static/description/icon.png"
+              groups="unlimited_billiard.group_ub_owner,unlimited_billiard.group_ub_admin,unlimited_billiard.group_ub_kitchen"/>
+
+    <menuitem id="menu_ub_operasional" name="Operasional" parent="menu_ub_root" sequence="10"
+              groups="unlimited_billiard.group_ub_admin,unlimited_billiard.group_ub_kitchen"/>
+    <menuitem id="menu_ub_tiket_kitchen" name="Tiket Kitchen" parent="menu_ub_operasional" sequence="10"
+              action="tiket_kitchen_action"
+              groups="unlimited_billiard.group_ub_admin,unlimited_billiard.group_ub_kitchen"/>
+    <menuitem id="menu_ub_permintaan_anonimisasi" name="Permintaan Anonimisasi" parent="menu_ub_operasional"
+              sequence="20" action="ub_permintaan_anonimisasi_action" groups="unlimited_billiard.group_ub_admin"/>
+    <menuitem id="menu_ub_mutasi_stok" name="Mutasi Bahan POS" parent="menu_ub_operasional" sequence="30"
+              action="ub_mutasi_stok_action" groups="unlimited_billiard.group_ub_admin"/>
+    <menuitem id="menu_ub_koreksi_kas" name="Koreksi Sesi Kas" parent="menu_ub_operasional" sequence="40"
+              action="ub_koreksi_kas_action" groups="unlimited_billiard.group_ub_manajer"/>
+    <menuitem id="menu_ub_audit_akses" name="Audit Hak Akses" parent="menu_ub_operasional" sequence="50"
+              action="ub_audit_akses_action" groups="unlimited_billiard.group_ub_manajer"/>
+
+    <menuitem id="menu_ub_laporan" name="Laporan" parent="menu_ub_root" sequence="20"
+              groups="unlimited_billiard.group_ub_owner,unlimited_billiard.group_ub_manajer"/>
+    <menuitem id="menu_ub_laporan_kas" name="Rekap Kas per Shift" parent="menu_ub_laporan" sequence="10"
+              action="ub_laporan_kas_action"/>
+    <menuitem id="menu_ub_laporan_penjualan" name="Penjualan" parent="menu_ub_laporan" sequence="20"
+              action="ub_laporan_penjualan_action"/>
+    <menuitem id="menu_ub_laporan_pembelian" name="Pembelian" parent="menu_ub_laporan" sequence="30"
+              action="ub_laporan_pembelian_action"/>
+    <menuitem id="menu_ub_laporan_selisih" name="Selisih Stock Opname" parent="menu_ub_laporan" sequence="40"
+              action="ub_laporan_selisih_opname_action"/>
+    <menuitem id="menu_ub_laporan_keanggotaan" name="Keanggotaan" parent="menu_ub_laporan" sequence="50"
+              action="ub_laporan_keanggotaan_action"/>
+    <menuitem id="menu_ub_laporan_poin" name="Saldo Poin Loyalitas" parent="menu_ub_laporan" sequence="60"
+              action="ub_laporan_poin_action"/>
+    <menuitem id="menu_ub_laporan_riwayat_poin" name="Riwayat Poin" parent="menu_ub_laporan" sequence="70"
+              action="ub_riwayat_poin_action"/>
+</odoo>

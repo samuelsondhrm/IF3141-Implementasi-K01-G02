@@ -10,6 +10,7 @@
                 <field name="tgl_mulai"/>
                 <field name="tgl_berakhir"/>
                 <field name="pos_order_id" optional="show"/>
+                <field name="referensi_bayar" optional="hide"/>
                 <field name="status" widget="badge"
                        decoration-success="status == 'aktif'" decoration-danger="status == 'kedaluwarsa'"/>
             </tree>
@@ -64,6 +65,7 @@
         <field name="name">Keanggotaan</field>
         <field name="res_model">ub.keanggotaan</field>
         <field name="view_mode">tree,form,pivot</field>
+        <field name="context">{'create': False}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Belum ada keanggotaan</p>
             <p>Keanggotaan terbentuk otomatis saat produk Keanggotaan 1 Bulan dibayar di POS dengan pelanggan terpilih.</p>
@@ -82,6 +84,8 @@
                         <group string="Persetujuan Data">
                             <field name="ub_persetujuan_data"/>
                             <field name="ub_tgl_persetujuan"/>
+                            <field name="ub_persetujuan_oleh"/>
+                            <field name="ub_duplikat_legacy" invisible="not ub_duplikat_legacy"/>
                             <field name="ub_persetujuan_promosi"/>
                             <field name="ub_is_anonim" invisible="not ub_is_anonim"/>
                         </group>
@@ -89,10 +93,10 @@
                             <field name="ub_status_member" widget="badge"
                                    decoration-success="ub_status_member == 'aktif'"
                                    decoration-danger="ub_status_member == 'kedaluwarsa'"/>
-                            <button name="action_anonimkan" type="object" string="Anonimkan Data Pelanggan"
-                                    class="btn-secondary" groups="point_of_sale.group_pos_manager"
-                                    invisible="ub_is_anonim or not id"
-                                    confirm="Nama, nomor ponsel, dan alamat pelanggan akan dihapus permanen. Riwayat transaksi tetap tersimpan. Lanjutkan?"/>
+                            <button name="%(ub_permintaan_anonimisasi_action)d" type="action"
+                                    string="Catat Permintaan Anonimisasi" class="btn-secondary"
+                                    groups="unlimited_billiard.group_ub_admin" invisible="ub_is_anonim or not id"
+                                    context="{'default_partner_id': id}"/>
                         </group>
                     </group>
                     <field name="ub_keanggotaan_ids" readonly="1">
@@ -160,5 +164,5 @@
         <field name="action" ref="ub_pelanggan_action"/>
     </record>
     <menuitem id="menu_ub_keanggotaan" name="Keanggotaan" parent="point_of_sale.menu_point_of_sale"
-              action="ub_keanggotaan_action" sequence="101"/>
+              action="ub_keanggotaan_action" groups="unlimited_billiard.group_ub_admin" sequence="101"/>
 </odoo>

@@ -35,6 +35,9 @@ export class SesiMejaButton extends Component {
             return _t("Mulai Sesi");
         }
         const biaya = this.env.utils.formatCurrency(sesi.biaya_sewa);
+        if (sesi.status === "selesai") {
+            return _t("Tagihkan Sewa · %s", biaya);
+        }
         return _t("Selesai Sesi · %s mnt · %s", sesi.durasi_menit, biaya);
     }
 
@@ -43,8 +46,13 @@ export class SesiMejaButton extends Component {
         if (!order?.tableId) {
             return;
         }
-        this.state.sesi = await this.orm.call("ub.sesi.meja", "pos_status", [order.name, order.tableId]);
-        this.pos.ubSesiMeja = { ...this.pos.ubSesiMeja, [order.tableId]: this.state.sesi || undefined };
+        let sesi = await this.orm.call("ub.sesi.meja", "pos_status", [order.name, order.tableId]);
+        if (sesi && sesi.status === "selesai" && this.sudahDitagih(sesi.id)) {
+            sesi = false; // baris sewa sudah ada di pesanan ini, tinggal disinkronkan
+        }
+        this.state.sesi = sesi;
+        const aktif = sesi && sesi.status !== "selesai" ? sesi : undefined;
+        this.pos.ubSesiMeja = { ...this.pos.ubSesiMeja, [order.tableId]: aktif };
     }
 
     async click() {
@@ -92,9 +100,13 @@ export class SesiMejaButton extends Component {
         this.pos.ubSesiMeja = { ...this.pos.ubSesiMeja, [this.order.tableId]: this.state.sesi };
     }
 
+    sudahDitagih(sesiId) {
+        return this.order.get_orderlines().some((line) => line.ub_sesi_meja_id === sesiId);
+    }
+
     async selesai() {
         const sesi = this.state.sesi;
-        const { confirmed } = await this.popup.add(ConfirmPopup, {
+        const { confirmed } = sesi.status === "selesai" ? { confirmed: true } : await this.popup.add(ConfirmPopup, {
             title: _t("Selesai sesi meja?"),
             body: _t("Durasi %s menit, tarif %s, biaya sewa %s. Baris Sewa Meja akan ditambahkan ke pesanan.",
                 sesi.durasi_menit, sesi.tarif, this.env.utils.formatCurrency(sesi.biaya_sewa)),
@@ -107,11 +119,15 @@ export class SesiMejaButton extends Component {
             pos_reference: this.order.name,
             partner_id: this.order.get_partner()?.id || false,
         });
-        const product = this.pos.db.get_product_by_id(hasil.product_id);
-        const line = await this.order.add_product(product, { quantity: 1, price: hasil.biaya_sewa, merge: false });
-        if (line) {
-            line.price_type = "manual"; // jangan dihitung ulang oleh pricelist
-            line.set_customer_note(hasil.keterangan); // tercetak di setruk
+        // pos_selesai idempoten: bila koneksi putus setelah sesi ditutup, klik ulang menagih tanpa menutup lagi.
+        if (!this.sudahDitagih(hasil.id)) {
+            const product = this.pos.db.get_product_by_id(hasil.product_id);
+            const line = await this.order.add_product(product, { quantity: 1, price: hasil.biaya_sewa, merge: false });
+            if (line) {
+                line.price_type = "manual"; // jangan dihitung ulang oleh pricelist
+                line.ub_sesi_meja_id = hasil.id;
+                line.set_customer_note(hasil.keterangan); // rincian segmen tarif tercetak di setruk
+            }
         }
         this.state.sesi = false;
         this.pos.ubSesiMeja = { ...this.pos.ubSesiMeja, [this.order.tableId]: undefined };

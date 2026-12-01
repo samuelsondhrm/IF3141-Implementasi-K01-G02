@@ -1,13 +1,31 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_ub_serah_terima_user,ub.serah.terima.shift user,model_ub_serah_terima_shift,stock.group_stock_user,1,1,1,0
-access_ub_serah_terima_manager,ub.serah.terima.shift manager,model_ub_serah_terima_shift,stock.group_stock_manager,1,1,1,1
-access_ub_detail_serah_terima_user,ub.detail.serah.terima user,model_ub_detail_serah_terima,stock.group_stock_user,1,1,1,1
-access_ub_orderpoint_stock_user,stock.warehouse.orderpoint stock user (UC-18),stock.model_stock_warehouse_orderpoint,stock.group_stock_user,1,1,1,1
-access_ub_keanggotaan_pos_user,ub.keanggotaan pos user,model_ub_keanggotaan,point_of_sale.group_pos_user,1,1,1,0
-access_ub_keanggotaan_pos_manager,ub.keanggotaan pos manager,model_ub_keanggotaan,point_of_sale.group_pos_manager,1,1,1,1
-access_ub_keanggotaan_internal,ub.keanggotaan internal read,model_ub_keanggotaan,base.group_user,1,0,0,0
-access_ub_sesi_meja_pos_user,ub.sesi.meja pos user,model_ub_sesi_meja,point_of_sale.group_pos_user,1,1,1,0
-access_ub_sesi_meja_pos_manager,ub.sesi.meja pos manager,model_ub_sesi_meja,point_of_sale.group_pos_manager,1,1,1,1
-access_ub_stock_opname_user,ub.stock.opname user,model_ub_stock_opname,stock.group_stock_user,1,1,1,0
-access_ub_stock_opname_manager,ub.stock.opname manager,model_ub_stock_opname,stock.group_stock_manager,1,1,1,1
-access_ub_stock_opname_line_user,ub.stock.opname.line user,model_ub_stock_opname_line,stock.group_stock_user,1,1,1,1
+access_ub_serah_terima_kitchen,ub.serah.terima.shift kitchen,model_ub_serah_terima_shift,group_ub_kitchen,1,1,1,1
+access_ub_detail_serah_terima_kitchen,ub.detail.serah.terima kitchen,model_ub_detail_serah_terima,group_ub_kitchen,1,1,1,1
+access_ub_orderpoint_admin,stock.warehouse.orderpoint admin (UC-19 Order Once),stock.model_stock_warehouse_orderpoint,group_ub_admin,1,1,0,0
+access_ub_keanggotaan_admin,ub.keanggotaan admin,model_ub_keanggotaan,group_ub_admin,1,0,0,0
+access_ub_keanggotaan_manajer,ub.keanggotaan manajer,model_ub_keanggotaan,group_ub_manajer,1,1,1,1
+access_ub_keanggotaan_owner,ub.keanggotaan owner,model_ub_keanggotaan,group_ub_owner,1,0,0,0
+access_ub_sesi_meja_admin,ub.sesi.meja admin,model_ub_sesi_meja,group_ub_admin,1,1,1,0
+access_ub_sesi_meja_manajer,ub.sesi.meja manajer,model_ub_sesi_meja,group_ub_manajer,1,1,1,1
+access_ub_sesi_meja_segmen_admin,ub.sesi.meja.segmen admin,model_ub_sesi_meja_segmen,group_ub_admin,1,0,0,0
+access_ub_stock_opname_kitchen,ub.stock.opname kitchen,model_ub_stock_opname,group_ub_kitchen,1,1,1,1
+access_ub_stock_opname_line_kitchen,ub.stock.opname.line kitchen,model_ub_stock_opname_line,group_ub_kitchen,1,1,1,1
+access_ub_item_pesanan_admin,ub.item.pesanan admin,model_ub_item_pesanan,group_ub_admin,1,0,0,0
+access_ub_mutasi_stok_admin,ub.mutasi.stok admin,model_ub_mutasi_stok,group_ub_admin,1,0,0,0
+access_ub_audit_akses_manajer,ub.audit.akses manajer,model_ub_audit_akses,group_ub_manajer,1,0,0,0
+access_ub_permintaan_anonimisasi_admin,ub.permintaan.anonimisasi admin,model_ub_permintaan_anonimisasi,group_ub_admin,1,1,1,0
+access_ub_riwayat_poin_admin,ub.riwayat.poin admin,model_ub_riwayat_poin,group_ub_admin,1,0,0,0
+access_ub_riwayat_poin_owner,ub.riwayat.poin owner,model_ub_riwayat_poin,group_ub_owner,1,0,0,0
+access_ub_tiket_kitchen_admin,ub.tiket.kitchen admin,model_ub_tiket_kitchen,group_ub_admin,1,1,1,0
+access_ub_tiket_kitchen_kitchen,ub.tiket.kitchen kitchen,model_ub_tiket_kitchen,group_ub_kitchen,1,0,0,0
+access_ub_tiket_kitchen_line_admin,ub.tiket.kitchen.line admin,model_ub_tiket_kitchen_line,group_ub_admin,1,0,1,0
+access_ub_tiket_kitchen_line_kitchen,ub.tiket.kitchen.line kitchen,model_ub_tiket_kitchen_line,group_ub_kitchen,1,0,0,0
+access_ub_koreksi_kas_manajer,ub.koreksi.kas manajer,model_ub_koreksi_kas,group_ub_manajer,1,1,1,0
+access_ub_laporan_kas_admin,ub.laporan.kas admin,model_ub_laporan_kas,group_ub_admin,1,0,0,0
+access_ub_laporan_kas_owner,ub.laporan.kas owner,model_ub_laporan_kas,group_ub_owner,1,0,0,0
+access_ub_laporan_selisih_opname_manajer,ub.laporan.selisih.opname manajer,model_ub_laporan_selisih_opname,group_ub_manajer,1,0,0,0
+access_ub_laporan_selisih_opname_owner,ub.laporan.selisih.opname owner,model_ub_laporan_selisih_opname,group_ub_owner,1,0,0,0
+access_ub_report_pos_order_owner,report.pos.order owner,point_of_sale.model_report_pos_order,group_ub_owner,1,0,0,0
+access_ub_purchase_report_owner,purchase.report owner,purchase.model_purchase_report,group_ub_owner,1,0,0,0
+access_ub_loyalty_card_owner,loyalty.card owner,loyalty.model_loyalty_card,group_ub_owner,1,0,0,0
+access_ub_loyalty_program_owner,loyalty.program owner,loyalty.model_loyalty_program,group_ub_owner,1,0,0,0

@@ -43,3 +43,33 @@ class TestSerahTerima(TransactionCase):
     def test_penyerah_bukan_penerima(self):
         with self.assertRaises(ValidationError):
             self.Serah.with_user(self.ujang).create({"penerima_id": self.ujang.id})
+
+    # --- R-10: penanda masalah, final terkunci, penerima harus Kitchen ----------------------------------------
+
+    def test_penanda_bermasalah(self):
+        rec = self._buat()
+        self.assertFalse(rec.is_bermasalah)
+        rec.detail_ids[0].kondisi_bermasalah = True
+        rec.detail_ids[0].kondisi = "Kemasan bocor"
+        self.assertTrue(rec.is_bermasalah)
+        rec.detail_ids[0].kondisi_bermasalah = False
+        rec.detail_ids[1].hitung_cepat += 1
+        self.assertTrue(rec.is_bermasalah)
+
+    def test_final_terkunci(self):
+        rec = self._buat()
+        with self.assertRaises(UserError):
+            rec.detail_ids[0].with_user(self.fajar).hitung_cepat = 1  # penerima tidak mengubah hitungan
+        rec.with_user(self.fajar).action_konfirmasi()
+        with self.assertRaises(UserError):
+            rec.with_user(self.ujang).write({"catatan": "ubah"})
+        with self.assertRaises(UserError):
+            rec.detail_ids[0].with_user(self.ujang).hitung_cepat = 1
+        with self.assertRaises(UserError):
+            rec.with_user(self.ujang).unlink()
+        with self.assertRaises(UserError):
+            rec.with_user(self.fajar).write({"status": "keberatan"})
+
+    def test_penerima_harus_kitchen(self):
+        with self.assertRaises(ValidationError):
+            self.Serah.with_user(self.ujang).create({"penerima_id": self.env.ref("unlimited_billiard.user_rina").id})

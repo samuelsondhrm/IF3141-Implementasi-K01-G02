@@ -1,47 +1,57 @@
 from odoo import Command
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase
-
-from .common import buat_pesanan_pos
 
 
 class TestKonfigurasi(TransactionCase):
-    def test_v1_stok_dipotong_saat_lunas(self):
-        """V-1 / D-04: pesanan draf tidak memotong stok; pesanan lunas memotong bahan resep."""
-        es_teh = self.env.ref("unlimited_billiard.m09")
-        gula = self.env.ref("unlimited_billiard.b15")
-        awal = gula.qty_available
-        draf = buat_pesanan_pos(self.env, [(es_teh, 2)], draft=True)
-        self.assertFalse(draf.picking_ids)
-        self.assertEqual(gula.with_context(prefetch_fields=False).qty_available, awal)
-        lunas = buat_pesanan_pos(self.env, [(es_teh, 2)])
-        self.assertEqual(lunas.state, "paid")
-        self.assertEqual(lunas.picking_ids.state, "done")
-        gula.invalidate_recordset(["qty_available"])
-        self.assertAlmostEqual(gula.qty_available, awal - 0.04)
+    """FR-07 UC-19/20. test_v1_stok_dipotong_saat_lunas (D-04 lama) diganti kontrak R-02 di test_stok_pesanan."""
 
-    def test_semua_po_butuh_persetujuan(self):
-        rina = self.env.ref("unlimited_billiard.user_rina")
-        po = self.env["purchase.order"].with_user(rina).create({
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.rina = cls.env.ref("unlimited_billiard.user_rina")
+        cls.bayu = cls.env.ref("unlimited_billiard.user_bayu")
+        cls.ujang = cls.env.ref("unlimited_billiard.user_ujang")
+
+    def _po(self, user, harga=1000, qty=1):
+        return self.env["purchase.order"].with_user(user).create({
             "partner_id": self.env.ref("unlimited_billiard.s01").id,
             "order_line": [Command.create({"product_id": self.env.ref("unlimited_billiard.b15").id,
-                                           "product_qty": 1, "price_unit": 1000})],
+                                           "product_qty": qty, "price_unit": harga})],
         })
+
+    def test_semua_po_butuh_persetujuan(self):
+        po = self._po(self.rina)
         po.button_confirm()
         self.assertEqual(po.state, "to approve")
 
-    def test_receipt_wajib_no_faktur(self):
-        po = self.env["purchase.order"].create({
-            "partner_id": self.env.ref("unlimited_billiard.s01").id,
-            "order_line": [Command.create({"product_id": self.env.ref("unlimited_billiard.b15").id,
-                                           "product_qty": 2, "price_unit": 1000})],
-        })
+    def test_po_rp50000_disetujui_manajer_bukan_admin(self):
+        po = self._po(self.rina, harga=50000)
         po.button_confirm()
-        po.button_approve()
-        receipt = po.picking_ids
-        receipt.move_ids.quantity = 2
+        self.assertEqual(po.amount_total, 50000)
         with self.assertRaises(UserError):
-            receipt.button_validate()
-        receipt.ub_no_faktur = "INV/BJ/2026/001"
-        receipt.button_validate()
-        self.assertEqual(receipt.state, "done")
+            po.button_approve()  # Admin menyetujui PO-nya sendiri
+        self.assertEqual(po.state, "to approve")
+        po.with_user(self.bayu).button_approve()
+        self.assertEqual(po.state, "purchase")
+
+    def test_tolak_po_wajib_alasan_kembali_draf(self):
+        po = self._po(self.rina)
+        po.button_confirm()
+        with self.assertRaises(UserError):
+            po.with_user(self.bayu).action_ub_tolak()
+        with self.assertRaises(AccessError):
+            po.with_user(self.rina).action_ub_tolak()
+        po.with_user(self.bayu).ub_alasan_tolak = "Harga gula di atas acuan"
+        po.with_user(self.bayu).action_ub_tolak()
+        self.assertEqual(po.state, "draft")
+        self.assertIn("Harga gula di atas acuan", po.message_ids[0].body)
+
+    def test_kitchen_tidak_membuat_atau_menyetujui_po(self):
+        with self.assertRaises(AccessError):
+            self._po(self.ujang)
+        orderpoint = self.env.ref("unlimited_billiard.orderpoint_b15")
+        with self.assertRaises(AccessError):
+            orderpoint.with_user(self.ujang).action_replenish()
+        with self.assertRaises(AccessError):
+            orderpoint.with_user(self.ujang).write({"product_min_qty": 1})

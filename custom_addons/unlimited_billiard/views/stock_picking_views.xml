@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- L-21 Penerimaan Barang (FR-07, UC-21/22): Kitchen isi Quantity; Admin isi data faktur lalu Validate. -->
     <record id="stock_picking_view_form_no_faktur" model="ir.ui.view">
         <field name="name">stock.picking.form.no.faktur</field>
         <field name="model">stock.picking</field>
@@ -7,7 +8,19 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='origin']" position="after">
                 <field name="ub_no_faktur" invisible="picking_type_code != 'incoming'"
-                       readonly="state in ('cancel', 'done')"/>
+                       readonly="state in ('cancel', 'done')" groups="unlimited_billiard.group_ub_admin"/>
+                <field name="ub_tgl_faktur" invisible="picking_type_code != 'incoming'"
+                       readonly="state in ('cancel', 'done')" groups="unlimited_billiard.group_ub_admin"/>
+                <field name="ub_divalidasi_oleh" invisible="not ub_divalidasi_oleh"/>
+                <field name="ub_waktu_validasi" invisible="not ub_waktu_validasi"/>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']/tree/field[@name='picked']" position="before">
+                <field name="ub_selisih_po" optional="show" column_invisible="parent.picking_type_code != 'incoming'"
+                       decoration-danger="ub_selisih_po != 0"/>
+                <field name="ub_qty_faktur" optional="show" column_invisible="parent.picking_type_code != 'incoming'"
+                       readonly="state in ('done', 'cancel')" groups="unlimited_billiard.group_ub_admin"/>
+                <field name="ub_harga_faktur" optional="show" column_invisible="parent.picking_type_code != 'incoming'"
+                       readonly="state in ('done', 'cancel')" groups="unlimited_billiard.group_ub_admin"/>
             </xpath>
         </field>
     </record>

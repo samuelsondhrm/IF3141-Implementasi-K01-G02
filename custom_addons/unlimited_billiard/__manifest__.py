@@ -1,7 +1,7 @@
 {
     "name": "Unlimited Billiard & Cafe",
-    "summary": "Konfigurasi, data dummy, sesi meja, stock opname, keanggotaan, dan serah terima shift",
-    "version": "17.0.1.0.0",
+    "summary": "Peran bisnis, stok per butir POS, tiket Kitchen, penerimaan berfaktur, sesi meja, stock opname, keanggotaan, kas per shift",
+    "version": "17.0.2.0.0",
     "license": "LGPL-3",
     "author": "IF3141 K01-G02",
     "category": "Point of Sale",
@@ -17,7 +17,10 @@
     "application": True,
     # Urutan penting: perusahaan + akun dulu (POS butuh chart of accounts), lalu data induk.
     "data": [
+        "security/ub_security.xml",
         "security/ir.model.access.csv",
+        "views/tiket_kitchen_views.xml",
+        "views/operasional_views.xml",
         "views/serah_terima_views.xml",
         "views/stock_picking_views.xml",
         "views/keanggotaan_views.xml",

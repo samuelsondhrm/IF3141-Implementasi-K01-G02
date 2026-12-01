@@ -8,6 +8,7 @@
                 <field name="waktu"/>
                 <field name="penyerah_id"/>
                 <field name="penerima_id"/>
+                <field name="is_bermasalah" widget="boolean_toggle" readonly="1"/>
                 <field name="status" widget="badge"
                        decoration-warning="status == 'menunggu_konfirmasi'"
                        decoration-success="status == 'terkonfirmasi'"
@@ -44,6 +45,7 @@
                         <group>
                             <field name="catatan" readonly="status != 'menunggu_konfirmasi'"/>
                             <field name="keberatan" readonly="status != 'menunggu_konfirmasi'"/>
+                            <field name="is_bermasalah"/>
                         </group>
                     </group>
                     <field name="detail_ids" readonly="status != 'menunggu_konfirmasi'">
@@ -53,6 +55,7 @@
                             <field name="stok_sistem"/>
                             <field name="hitung_cepat"/>
                             <field name="uom_id"/>
+                            <field name="kondisi_bermasalah"/>
                             <field name="kondisi"/>
                             <field name="is_berbeda"/>
                         </tree>
@@ -75,6 +78,7 @@
                 <field name="penerima_id"/>
                 <filter name="filter_menunggu" string="Menunggu Konfirmasi"
                         domain="[('status', '=', 'menunggu_konfirmasi')]"/>
+                <filter name="filter_bermasalah" string="Bermasalah" domain="[('is_bermasalah', '=', True)]"/>
                 <filter name="filter_untuk_saya" string="Untuk Saya"
                         domain="[('penerima_id', '=', uid)]"/>
                 <group expand="0" string="Group By">
@@ -96,5 +100,5 @@
 
     <menuitem id="menu_ub_serah_terima_shift" name="Serah Terima Shift"
               parent="stock.menu_stock_adjustments" action="ub_serah_terima_shift_action"
-              groups="stock.group_stock_user" sequence="20"/>
+              groups="unlimited_billiard.group_ub_kitchen" sequence="20"/>
 </odoo>

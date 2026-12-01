@@ -1,6 +1,8 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from .akses import KITCHEN, MANAJER, cek_peran
+
 # Nilai status mengikuti STD StockOpname M4 (Gambar 1.1.b).
 STATUS = [
     ("draf", "Draf"),
@@ -11,7 +13,8 @@ STATUS = [
 
 
 class StockOpname(models.Model):
-    """D-17 StockOpname (FR-04): hitung fisik Kitchen, selisih dalam rupiah, validasi Manajer."""
+    """D-17 StockOpname (FR-04): hitung fisik Kitchen, selisih dalam rupiah, validasi Manajer.
+    Setelah diajukan, isi stock opname terkunci di backend (bukan hanya readonly di form)."""
 
     _name = "ub.stock.opname"
     _description = "Stock Opname Kitchen"
@@ -46,9 +49,29 @@ class StockOpname(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        cek_peran(self.env, KITCHEN, pesan=_("Stock opname dicatat oleh Kitchen."))
+        for vals in vals_list:
+            for kunci in ("status", "validator_id", "petugas_id", "nilai_sistem"):
+                vals.pop(kunci, None)
         records = super().create(vals_list)
         records.filtered(lambda r: not r.line_ids).action_segarkan()
         return records
+
+    def write(self, vals):
+        if not self.env.su:
+            boleh = {"catatan_pengembalian"} if all(r.status == "menunggu_validasi" for r in self) else set()
+            if any(r.status != "draf" for r in self) and set(vals) - boleh:
+                raise UserError(_("Stock opname yang sudah diajukan/tervalidasi terkunci."))
+            if "catatan_pengembalian" in vals and any(r.status == "menunggu_validasi" for r in self):
+                cek_peran(self.env, MANAJER, pesan=_("Catatan pengembalian diisi Manajer Operasional."))
+            if {"status", "validator_id", "petugas_id"} & set(vals):
+                raise UserError(_("Status stock opname hanya berubah lewat tombol aksinya."))
+        return super().write(vals)
+
+    def unlink(self):
+        if not self.env.su and any(r.status != "draf" for r in self):
+            raise UserError(_("Hanya stock opname berstatus Draf yang dapat dihapus."))
+        return super().unlink()
 
     def _lokasi_kitchen(self):
         return self.env.ref("stock.stock_location_stock")
@@ -60,15 +83,20 @@ class StockOpname(models.Model):
                                   dict(STATUS)[rec.status]))
 
     def _cek_manajer(self):
-        if not self.env.user.has_group("stock.group_stock_manager"):
-            raise UserError(_("Hanya Manajer Operasional yang boleh memvalidasi atau mengembalikan stock opname."))
+        cek_peran(self.env, MANAJER,
+                  pesan=_("Hanya Manajer Operasional yang boleh memvalidasi atau mengembalikan stock opname."))
+
+    def _kunci(self):
+        self.env.cr.execute("SELECT id FROM ub_stock_opname WHERE id IN %s FOR UPDATE", [tuple(self.ids)])
+        self.invalidate_recordset(["status"])
 
     def action_segarkan(self):
         """Muat semua bahan storable beserta stok sistem dan harga pokok saat ini (aturan 1)."""
+        cek_peran(self.env, KITCHEN, pesan=_("Stock opname dicatat oleh Kitchen."))
         self._cek_status("draf")
         lokasi = self._lokasi_kitchen()
         bahan = self.env["product.product"].search([("type", "=", "product")], order="name")
-        for rec in self:
+        for rec in self.sudo():
             existing = {line.bahan_id: line for line in rec.line_ids}
             for product in bahan:
                 stok = product.with_context(location=lokasi.id).qty_available
@@ -82,23 +110,29 @@ class StockOpname(models.Model):
                     })]
 
     def action_ajukan(self):
+        cek_peran(self.env, KITCHEN, pesan=_("Stock opname diajukan oleh Kitchen."))
+        self._kunci()
         self._cek_status("draf")
-        self.status = "menunggu_validasi"
+        self.sudo().write({"status": "menunggu_validasi"})
 
     def action_kembalikan(self):
         self._cek_manajer()
+        self._kunci()
         self._cek_status("menunggu_validasi")
         if any(not rec.catatan_pengembalian for rec in self):
             raise UserError(_("Isi Catatan Pengembalian sebelum mengembalikan stock opname."))
-        self.write({"status": "dikembalikan", "validator_id": self.env.user.id})
+        self.sudo().write({"status": "dikembalikan", "validator_id": self.env.user.id})
 
     def action_ke_draf(self):
+        cek_peran(self.env, KITCHEN, pesan=_("Perbaikan stock opname dilakukan Kitchen."))
+        self._kunci()
         self._cek_status("dikembalikan")
-        self.status = "draf"
+        self.sudo().write({"status": "draf"})
 
     def action_validasi(self):
-        """Tulis jumlah fisik ke stock.quant lalu terapkan sebagai stock move (aturan 4)."""
+        """Tulis jumlah fisik ke stock.quant lalu terapkan sebagai stock move (aturan 4), tepat sekali."""
         self._cek_manajer()
+        self._kunci()
         self._cek_status("menunggu_validasi")
         lokasi = self._lokasi_kitchen()
         Quant = self.env["stock.quant"].with_context(inventory_mode=True)
@@ -108,7 +142,7 @@ class StockOpname(models.Model):
                 quants |= Quant.create({"product_id": line.bahan_id.id, "location_id": lokasi.id,
                                         "inventory_quantity": line.jumlah_fisik})
             quants.with_context(inventory_name=rec.display_name).action_apply_inventory()
-            rec.write({"status": "tervalidasi", "validator_id": self.env.user.id})
+            rec.sudo().write({"status": "tervalidasi", "validator_id": self.env.user.id})
 
 
 class StockOpnameLine(models.Model):
@@ -140,3 +174,30 @@ class StockOpnameLine(models.Model):
             line.selisih_satuan = line.jumlah_fisik - line.stok_sistem
             line.selisih_rupiah = line.selisih_satuan * line.harga_pokok
             line.is_berbeda = not fields.Float.is_zero(line.selisih_satuan, precision_rounding=rounding)
+
+    def _cek_draf(self, opname):
+        if not self.env.su and any(o.status != "draf" for o in opname):
+            raise UserError(_("Detail stock opname terkunci setelah diajukan."))
+
+    @staticmethod
+    def _cek_nilai_sistem(env, vals):
+        # Stok sistem dan harga pokok hanya diisi action_segarkan (sudo), bukan diketik/dikirim lewat RPC.
+        if not env.su and {"stok_sistem", "harga_pokok", "bahan_id", "opname_id"} & set(vals):
+            raise UserError(_("Stok sistem dan harga pokok diisi otomatis lewat Segarkan Stok Sistem."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._cek_nilai_sistem(self.env, vals)
+        lines = super().create(vals_list)
+        lines._cek_draf(lines.opname_id)
+        return lines
+
+    def write(self, vals):
+        self._cek_draf(self.opname_id)
+        self._cek_nilai_sistem(self.env, vals)
+        return super().write(vals)
+
+    def unlink(self):
+        self._cek_draf(self.opname_id)
+        return super().unlink()

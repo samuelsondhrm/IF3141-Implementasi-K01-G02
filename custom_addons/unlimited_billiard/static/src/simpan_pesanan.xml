@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="unlimited_billiard.SimpanPesananButton">
+        <button class="control-button btn btn-success rounded-0 fw-bolder" t-on-click="() => this.click()">
+            <i class="fa fa-floppy-o me-1"/>
+            <span>Simpan Pesanan</span>
+        </button>
+    </t>
+
+    <!-- Nomor tiket tercetak pada gambar sebagai bukti yang bisa dicocokkan dengan record ub.tiket.kitchen. -->
+    <t t-name="unlimited_billiard.OrderChangeReceipt" t-inherit="point_of_sale.OrderChangeReceipt" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('pos-receipt-order-data')]" position="before">
+            <div t-if="changes.ub_tiket" class="pos-receipt-order-data">Tiket <t t-esc="changes.ub_tiket"/></div>
+        </xpath>
+    </t>
+
+    <!-- R-05: persetujuan data wajib saat mendaftarkan pelanggan dari POS (UC-13). -->
+    <t t-name="unlimited_billiard.PartnerDetailsEdit" t-inherit="point_of_sale.PartnerDetailsEdit" t-inherit-mode="extension">
+        <xpath expr="//input[@id='vat']/.." position="after">
+            <div class="partner-detail col">
+                <label class="form-label label" for="ub_persetujuan_data">Setuju data pribadi diproses</label>
+                <input type="checkbox" class="form-check-input ms-2" id="ub_persetujuan_data"
+                       t-model="changes.ub_persetujuan_data"
+                       t-att-class="{'border-danger': missingFields.includes('ub_persetujuan_data')}"/>
+            </div>
+            <div class="partner-detail col">
+                <label class="form-label label" for="ub_persetujuan_promosi">Bersedia menerima promosi</label>
+                <input type="checkbox" class="form-check-input ms-2" id="ub_persetujuan_promosi"
+                       t-model="changes.ub_persetujuan_promosi"/>
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -49,7 +49,8 @@
                             <field name="pos_order_id"/>
                         </group>
                         <group string="Waktu dan Biaya">
-                            <field name="jam_mulai"/>
+                            <field name="jam_mulai" readonly="status == 'selesai'" groups="unlimited_billiard.group_ub_manajer"/>
+                            <field name="jam_mulai" groups="!unlimited_billiard.group_ub_manajer"/>
                             <field name="jam_batas" invisible="jenis_tarif != 'durasi_tetap'"/>
                             <field name="jam_selesai"/>
                             <field name="durasi_menit"/>
@@ -60,6 +61,16 @@
                             <field name="ditutup_oleh"/>
                         </group>
                     </group>
+                    <field name="segmen_ids" invisible="not segmen_ids">
+                        <tree>
+                            <field name="mulai"/>
+                            <field name="selesai"/>
+                            <field name="menit"/>
+                            <field name="pricelist_id"/>
+                            <field name="tarif_per_jam"/>
+                            <field name="biaya" sum="Total"/>
+                        </tree>
+                    </field>
                 </sheet>
                 <div class="oe_chatter">
                     <field name="message_follower_ids"/>
@@ -99,5 +110,5 @@
     </record>
 
     <menuitem id="menu_ub_sesi_meja" name="Sesi Meja" parent="point_of_sale.menu_point_of_sale"
-              action="ub_sesi_meja_action" groups="point_of_sale.group_pos_user" sequence="5"/>
+              action="ub_sesi_meja_action" groups="unlimited_billiard.group_ub_admin" sequence="5"/>
 </odoo>

@@ -1,29 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tanpa noupdate: ikut diterapkan ulang saat modul di-upgrade. Record milik data noupdate
-     (base.group_user, printer_kitchen) diubah lewat <function> karena <record> dilewati saat upgrade. -->
+     (base.group_user, printer_kitchen) diubah lewat <function> karena <record> dilewati saat upgrade.
+     Kata sandi demo TIDAK diset di sini lagi (dulu ter-reset setiap upgrade); lihat data/users_partners.xml. -->
 <odoo>
     <!-- Satuan kg/g/L/ml tampil di produk, BoM, dan stok (Settings › Units of Measure). -->
     <function model="res.groups" name="write"
               eval="[[ref('base.group_user')], {'implied_ids': [(4, ref('uom.group_uom'))]}]"/>
 
     <!-- FR-07 op. (2): semua PO butuh Approve Order Manajer (bawaan hanya di atas nilai tertentu).
-         FR-03 / D-04: stok bahan dipotong saat pesanan POS lunas, bukan saat sesi kas ditutup. -->
+         FR-03 (R-02): stok real-time; pemotongan per butir saat Simpan Pesanan dilakukan modul ini. -->
     <function model="res.company" name="write"
               eval="[[ref('base.main_company')], {'po_double_validation': 'two_step', 'po_double_validation_amount': 0, 'point_of_sale_update_stock_quantities': 'real'}]"/>
+
+    <!-- R-04 / FR-07: harga pokok = Average Cost (AVCO) Odoo, diperbarui hanya saat penerimaan tervalidasi.
+         Keputusan pemilik proyek 1 Des 2026. Valuasi tetap manual (tanpa jurnal persediaan otomatis). -->
+    <function model="product.category" name="write"
+              eval="[[ref('product.product_category_all')], {'property_cost_method': 'average'}]"/>
 
     <!-- Baris Sewa Meja = satu sesi (ub.sesi.meja); untuk DB yang dipasang sebelum produk ini diubah. -->
     <function model="product.product" name="write"
               eval="[[ref('sewa_meja')], {'name': 'Sewa Meja', 'uom_id': ref('uom.product_uom_unit'), 'uom_po_id': ref('uom.product_uom_unit')}]"/>
 
-    <!-- FR-13 op. (7): ubah harga dan diskon baris di POS hanya untuk POS Manager (Bayu). -->
+    <!-- FR-13 op. (7): ubah harga dan diskon baris di POS hanya untuk POS Manager (Bayu); server juga menolak. -->
     <function model="pos.config" name="write"
               eval="[[ref('pos_config_kasir_admin')], {'restrict_price_control': True}]"/>
 
-    <!-- Kata sandi demo seragam untuk semua role (tercantum di README). Hanya untuk lingkungan demo. -->
-    <function model="res.users" name="write"
-              eval="[[ref('user_rina'), ref('user_dimas'), ref('user_ujang'), ref('user_fajar'), ref('user_bayu'), ref('user_hendra'), ref('user_lina')], {'password': 'unlimited123'}]"/>
+    <!-- R-05: nomor ponsel pelanggan unik di DB; duplikat data lama ditandai, tidak digabung otomatis. -->
+    <function model="res.partner" name="_ub_pasang_index_ponsel"/>
 
-    <!-- UC-18: Admin dan Kitchen (Inventory User) ikut memantau Replenishment. -->
+    <!-- UC-18: Admin dan Kitchen ikut memantau Replenishment (Kitchen hanya baca; Order Once dijaga di server). -->
     <record id="stock.menu_reordering_rules_replenish" model="ir.ui.menu">
         <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
     </record>
@@ -62,39 +67,4 @@
             </xpath>
         </field>
     </record>
-
-    <!-- L-10: daftar tiket Kitchen hasil "cetak" POS -->
-    <record id="tiket_kitchen_view_kanban" model="ir.ui.view">
-        <field name="name">ir.attachment.kanban.tiket.kitchen</field>
-        <field name="model">ir.attachment</field>
-        <field name="priority">99</field>
-        <field name="arch" type="xml">
-            <kanban create="0">
-                <field name="id"/>
-                <field name="create_date"/>
-                <templates>
-                    <t t-name="kanban-box">
-                        <div>
-                            <div class="fw-bold mb-2"><field name="create_date"/></div>
-                            <img t-att-src="'/web/image/' + record.id.raw_value" alt="Tiket Kitchen" style="max-width: 100%;"/>
-                        </div>
-                    </t>
-                </templates>
-            </kanban>
-        </field>
-    </record>
-    <record id="tiket_kitchen_action" model="ir.actions.act_window">
-        <field name="name">Tiket Kitchen</field>
-        <field name="res_model">ir.attachment</field>
-        <field name="view_mode">kanban</field>
-        <field name="view_id" ref="tiket_kitchen_view_kanban"/>
-        <field name="domain">[('res_model', '=', 'pos.printer')]</field>
-        <field name="context">{'create': False}</field>
-        <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Belum ada tiket Kitchen</p>
-            <p>Tiket muncul di sini setiap Admin menekan Order di layar pesanan POS.</p>
-        </field>
-    </record>
-    <menuitem id="menu_tiket_kitchen" name="Tiket Kitchen" parent="point_of_sale.menu_point_of_sale"
-              action="tiket_kitchen_action" groups="point_of_sale.group_pos_user" sequence="50"/>
 </odoo>

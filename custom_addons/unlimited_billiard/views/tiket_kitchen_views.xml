@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- L-10 Tiket Kitchen (FR-02, UC-08): status kirim, cetak ulang bertanda, dan konfirmasi olah -->
+    <record id="ub_tiket_kitchen_view_tree" model="ir.ui.view">
+        <field name="name">ub.tiket.kitchen.tree</field>
+        <field name="model">ub.tiket.kitchen</field>
+        <field name="arch" type="xml">
+            <tree create="0" decoration-danger="status_kirim != 'terkirim'" decoration-muted="is_cetak_ulang">
+                <field name="name"/>
+                <field name="create_date" string="Waktu"/>
+                <field name="pos_reference"/>
+                <field name="meja"/>
+                <field name="is_cetak_ulang" widget="boolean_toggle" readonly="1"/>
+                <field name="percobaan" optional="hide"/>
+                <field name="status_kirim" widget="badge" decoration-success="status_kirim == 'terkirim'"
+                       decoration-danger="status_kirim == 'gagal'" decoration-warning="status_kirim == 'belum_terkirim'"/>
+                <field name="status_olah" widget="badge" decoration-success="status_olah == 'diolah'"
+                       decoration-warning="status_olah == 'belum_diolah'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_tiket_kitchen_view_kanban" model="ir.ui.view">
+        <field name="name">ub.tiket.kitchen.kanban</field>
+        <field name="model">ub.tiket.kitchen</field>
+        <field name="arch" type="xml">
+            <kanban create="0">
+                <field name="id"/>
+                <field name="gambar_id"/>
+                <field name="status_kirim"/>
+                <field name="status_olah"/>
+                <field name="is_cetak_ulang"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click">
+                            <div class="fw-bold mb-1">
+                                <field name="name"/> · <field name="meja"/>
+                                <span t-if="record.is_cetak_ulang.raw_value" class="badge text-bg-dark ms-1">CETAK ULANG</span>
+                            </div>
+                            <div class="mb-2">
+                                <field name="status_kirim" widget="badge"/> <field name="status_olah" widget="badge"/>
+                            </div>
+                            <img t-if="record.gambar_id.raw_value" t-att-src="'/web/image/' + record.gambar_id.raw_value"
+                                 alt="Tiket Kitchen" style="max-width: 100%;"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="ub_tiket_kitchen_view_form" model="ir.ui.view">
+        <field name="name">ub.tiket.kitchen.form</field>
+        <field name="model">ub.tiket.kitchen</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_tandai_diolah" type="object" string="Tandai Sudah Diolah" class="btn-primary"
+                            groups="unlimited_billiard.group_ub_kitchen" invisible="status_olah != 'belum_diolah'"/>
+                    <button name="action_cetak_ulang" type="object" string="Cetak Ulang"
+                            groups="unlimited_billiard.group_ub_admin" invisible="not gambar_id"
+                            confirm="Tiket cetak ulang bertanda CETAK ULANG dan tidak memotong stok. Lanjutkan?"/>
+                    <field name="status_kirim" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                        <span invisible="not is_cetak_ulang" class="badge text-bg-dark">CETAK ULANG dari <field name="tiket_asal_id"/></span>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="pos_reference"/>
+                            <field name="meja"/>
+                            <field name="dikirim_oleh"/>
+                            <field name="create_date" string="Dibuat"/>
+                            <field name="waktu_kirim"/>
+                            <field name="percobaan"/>
+                            <field name="is_cetak_ulang" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="status_olah"/>
+                            <field name="diolah_oleh"/>
+                            <field name="waktu_olah"/>
+                            <field name="gambar_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <tree>
+                            <field name="jenis" widget="badge" decoration-danger="jenis == 'batal'"/>
+                            <field name="qty"/>
+                            <field name="nama"/>
+                            <field name="catatan"/>
+                        </tree>
+                    </field>
+                    <field name="gambar" widget="image" readonly="1" invisible="not gambar_id"/>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="ub_tiket_kitchen_view_search" model="ir.ui.view">
+        <field name="name">ub.tiket.kitchen.search</field>
+        <field name="model">ub.tiket.kitchen</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="pos_reference"/>
+                <filter name="filter_belum_olah" string="Belum Diolah" domain="[('status_olah', '=', 'belum_diolah')]"/>
+                <filter name="filter_gagal" string="Belum/Gagal Terkirim" domain="[('status_kirim', '!=', 'terkirim')]"/>
+                <filter name="filter_cetak_ulang" string="Cetak Ulang" domain="[('is_cetak_ulang', '=', True)]"/>
+                <filter name="filter_hari_ini" string="Hari Ini"
+                        domain="[('create_date', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+            </search>
+        </field>
+    </record>
+
+    <!-- XML ID lama dipertahankan; kini menampilkan ub.tiket.kitchen, bukan lampiran pos.printer. -->
+    <record id="tiket_kitchen_action" model="ir.actions.act_window">
+        <field name="name">Tiket Kitchen</field>
+        <field name="res_model">ub.tiket.kitchen</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="view_id" ref="ub_tiket_kitchen_view_kanban"/>
+        <field name="domain">[]</field>
+        <field name="context">{'search_default_filter_hari_ini': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada tiket Kitchen</p>
+            <p>Tiket muncul setelah Admin menyimpan pesanan lalu menekan Order di layar POS.</p>
+        </field>
+    </record>
+    <menuitem id="menu_tiket_kitchen" name="Tiket Kitchen" parent="point_of_sale.menu_point_of_sale"
+              action="tiket_kitchen_action" groups="unlimited_billiard.group_ub_admin" sequence="50"/>
+</odoo>
