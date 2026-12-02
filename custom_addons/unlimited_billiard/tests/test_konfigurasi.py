@@ -14,6 +14,7 @@ class TestKonfigurasi(TransactionCase):
         cls.rina = cls.env.ref("unlimited_billiard.user_rina")
         cls.bayu = cls.env.ref("unlimited_billiard.user_bayu")
         cls.ujang = cls.env.ref("unlimited_billiard.user_ujang")
+        cls.hendra = cls.env.ref("unlimited_billiard.user_hendra")
 
     def _po(self, user, harga=1000, qty=1):
         return self.env["purchase.order"].with_user(user).create({
@@ -57,6 +58,20 @@ class TestKonfigurasi(TransactionCase):
             orderpoint.with_user(self.ujang).action_replenish()
         with self.assertRaises(AccessError):
             orderpoint.with_user(self.ujang).write({"product_min_qty": 1})
+
+    def test_tombol_order_once_hanya_untuk_admin(self):
+        """FR-06: tombol Order Once tersembunyi untuk Kitchen; pesan tolak tidak menyebut peran tertentu."""
+        Orderpoint = self.env["stock.warehouse.orderpoint"]
+        view = self.env.ref("stock.view_warehouse_orderpoint_tree_editable").id
+        arch = lambda user: Orderpoint.with_user(user).get_views([(view, "list")])["views"]["list"]["arch"]
+        self.assertNotIn("action_replenish", arch(self.ujang))
+        self.assertIn('name="action_replenish"', arch(self.rina))
+        self.assertNotIn("action_replenish_auto", arch(self.rina))
+        self.assertIn("action_replenish_auto", arch(self.bayu))
+        for user in (self.ujang, self.hendra):
+            with self.assertRaises(AccessError) as err:
+                self.env.ref("unlimited_billiard.orderpoint_b15").with_user(user).action_replenish()
+            self.assertNotIn("Kitchen", str(err.exception))
 
     def test_harga_acuan_pemasok_di_rfq(self):
         """R-14 / FR-07: harga beli acuan (product.supplierinfo) terisi otomatis di draf PO Admin."""

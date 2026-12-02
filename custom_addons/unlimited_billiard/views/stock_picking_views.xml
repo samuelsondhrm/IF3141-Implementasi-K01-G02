@@ -34,4 +34,20 @@
             </xpath>
         </field>
     </record>
+
+    <!-- FR-06 / UC-18: Kitchen dan Owner hanya memantau Replenishment; Order Once (draf PO) milik Admin dan
+         Automate milik Manajer, sama dengan pemeriksaan di StockWarehouseOrderpoint. -->
+    <record id="stock_orderpoint_view_tree_peran" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.tree.peran</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.view_warehouse_orderpoint_tree_editable"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_replenish']" position="attributes">
+                <attribute name="groups">unlimited_billiard.group_ub_admin</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_replenish_auto']" position="attributes">
+                <attribute name="groups">unlimited_billiard.group_ub_manajer</attribute>
+            </xpath>
+        </field>
+    </record>
 </odoo>
