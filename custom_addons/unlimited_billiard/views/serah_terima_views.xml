@@ -4,11 +4,12 @@
         <field name="name">ub.serah.terima.shift.tree</field>
         <field name="model">ub.serah.terima.shift</field>
         <field name="arch" type="xml">
-            <tree>
+            <tree decoration-warning="is_tanpa_konfirmasi">
                 <field name="waktu"/>
                 <field name="penyerah_id"/>
                 <field name="penerima_id"/>
                 <field name="is_bermasalah" widget="boolean_toggle" readonly="1"/>
+                <field name="is_tanpa_konfirmasi" string="Tanpa Konfirmasi" widget="boolean_toggle" readonly="1"/>
                 <field name="status" widget="badge"
                        decoration-warning="status == 'menunggu_konfirmasi'"
                        decoration-success="status == 'terkonfirmasi'"
@@ -44,8 +45,10 @@
                         </group>
                         <group>
                             <field name="catatan" readonly="status != 'menunggu_konfirmasi'"/>
+                            <field name="catatan_penerima" readonly="status != 'menunggu_konfirmasi' or penerima_id != uid"/>
                             <field name="keberatan" readonly="status != 'menunggu_konfirmasi'"/>
                             <field name="is_bermasalah"/>
+                            <field name="is_tanpa_konfirmasi"/>
                         </group>
                     </group>
                     <field name="detail_ids" readonly="status != 'menunggu_konfirmasi'">
@@ -79,6 +82,8 @@
                 <filter name="filter_menunggu" string="Menunggu Konfirmasi"
                         domain="[('status', '=', 'menunggu_konfirmasi')]"/>
                 <filter name="filter_bermasalah" string="Bermasalah" domain="[('is_bermasalah', '=', True)]"/>
+                <filter name="filter_tanpa_konfirmasi" string="Tanpa Konfirmasi"
+                        domain="[('is_tanpa_konfirmasi', '=', True)]"/>
                 <filter name="filter_untuk_saya" string="Untuk Saya"
                         domain="[('penerima_id', '=', uid)]"/>
                 <group expand="0" string="Group By">

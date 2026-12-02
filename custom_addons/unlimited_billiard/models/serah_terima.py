@@ -28,9 +28,18 @@ class SerahTerimaShift(models.Model):
     status = fields.Selection(STATUS, default="menunggu_konfirmasi", required=True, readonly=True, tracking=True)
     catatan = fields.Text()
     keberatan = fields.Text(tracking=True)
+    catatan_penerima = fields.Text(string="Catatan Penerima", tracking=True)
     detail_ids = fields.One2many("ub.detail.serah.terima", "serah_terima_id", string="Bahan Kritis")
     is_bermasalah = fields.Boolean(string="Bermasalah", compute="_compute_is_bermasalah", store=True,
                                    help="Ada selisih hitung cepat, kondisi bahan bermasalah, atau keberatan penerima.")
+    # STD 1.1.e / UC-16: pergantian shift tanpa serah terima terkonfirmasi (masih menunggu atau keberatan).
+    is_tanpa_konfirmasi = fields.Boolean(string="Tanpa Serah Terima Terkonfirmasi", compute="_compute_is_tanpa_konfirmasi",
+                                         store=True)
+
+    @api.depends("status")
+    def _compute_is_tanpa_konfirmasi(self):
+        for rec in self:
+            rec.is_tanpa_konfirmasi = rec.status in ("menunggu_konfirmasi", "keberatan")
 
     @api.depends("status", "detail_ids.is_berbeda", "detail_ids.kondisi_bermasalah")
     def _compute_is_bermasalah(self):
@@ -66,12 +75,17 @@ class SerahTerimaShift(models.Model):
         return records
 
     def write(self, vals):
+        # Keterangan setelah final lewat Log note di chatter (message_post tidak melewati write ini).
         if not self.env.su:
             if any(r.status != "menunggu_konfirmasi" for r in self):
-                raise UserError(_("Serah terima yang sudah dikonfirmasi/keberatan bersifat final."))
+                raise UserError(_("Serah terima yang sudah dikonfirmasi/keberatan bersifat final. "
+                                  "Tambahkan keterangan lewat Log note."))
             if {"status", "penyerah_id", "waktu"} & set(vals):
                 raise UserError(_("Status serah terima hanya berubah lewat Konfirmasi/Catat Keberatan."))
-            boleh = {"keberatan"} if all(r.penerima_id == self.env.user for r in self) else set()
+            penerima = all(r.penerima_id == self.env.user for r in self)
+            if "catatan_penerima" in vals and not penerima:
+                raise UserError(_("Catatan penerima diisi oleh penerima shift."))
+            boleh = {"keberatan", "catatan_penerima"} if penerima else set()
             if any(r.penyerah_id != self.env.user for r in self) and set(vals) - boleh:
                 raise UserError(_("Hanya penyerah yang mengubah isi serah terima; penerima mengisi keberatan."))
         return super().write(vals)
