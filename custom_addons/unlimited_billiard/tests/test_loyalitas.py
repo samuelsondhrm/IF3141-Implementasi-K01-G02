@@ -86,3 +86,17 @@ class TestLoyalitas(TransactionCase):
         order = kirim_pesanan(self.env, data, draft=True)
         with self.assertRaises(UserError):
             self._konfirmasi(order, self.kartu_rizky, 1)
+
+    def test_saldo_poin_dapat_diekspor_manajer_owner(self):
+        """QR-8 / FR-11: Saldo Poin Loyalitas dapat diekspor Manajer dan Owner (daftar → Export, pivot → XLSX)."""
+        aksi = self.env.ref("unlimited_billiard.ub_laporan_poin_action").sudo()
+        self.assertIn("pivot", aksi.view_mode.split(","))
+        domain = [("program_id.program_type", "=", "loyalty")]
+        for xmlid in ("unlimited_billiard.user_bayu", "unlimited_billiard.user_hendra"):
+            user = self.env.ref(xmlid)
+            self.assertTrue(user.has_group("base.group_allow_export"))
+            Kartu = self.env["loyalty.card"].with_user(user)
+            baris = Kartu.search(domain).export_data(["partner_id", "program_id", "points"])["datas"]
+            self.assertIn(["Rizky Ramadhan", "Poin Unlimited", 5.0], baris)
+            total = Kartu.read_group(domain, ["points:sum"], ["partner_id"])
+            self.assertIn(5.0, [g["points"] for g in total if g["partner_id"][1] == "Rizky Ramadhan"])

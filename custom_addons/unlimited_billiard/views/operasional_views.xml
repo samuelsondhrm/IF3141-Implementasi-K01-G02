@@ -304,10 +304,23 @@
         </field>
     </record>
 
+    <!-- QR-8: laporan FR-11 dapat diekspor; pivot memberi tombol unduh XLSX seperti laporan lain. -->
+    <record id="ub_loyalty_card_view_pivot" model="ir.ui.view">
+        <field name="name">loyalty.card.pivot.ub</field>
+        <field name="model">loyalty.card</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <pivot string="Saldo Poin Loyalitas">
+                <field name="partner_id" type="row"/>
+                <field name="points" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
     <record id="ub_laporan_poin_action" model="ir.actions.act_window">
         <field name="name">Saldo Poin Loyalitas</field>
         <field name="res_model">loyalty.card</field>
-        <field name="view_mode">tree</field>
+        <field name="view_mode">tree,pivot</field>
         <field name="view_id" ref="ub_loyalty_card_view_tree"/>
         <field name="domain">[('program_id.program_type', '=', 'loyalty')]</field>
         <field name="context">{'create': False, 'edit': False}</field>
