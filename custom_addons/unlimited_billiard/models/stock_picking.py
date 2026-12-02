@@ -132,6 +132,12 @@ class StockWarehouseOrderpoint(models.Model):
             self = self.filtered(lambda o: not (o.product_min_qty or o.product_max_qty))
         return super(StockWarehouseOrderpoint, self).unlink()
 
+    def _unlink_processed_orderpoints(self):
+        # Dipanggil saat menu Replenishment dibuka: bawaan menghapus aturan manual buatan superuser yang qty_to_order-nya
+        # 0, termasuk aturan data master. sudo agar Admin/Kitchen (tanpa hak hapus) tetap bisa membuka menu.
+        dihapus = super(StockWarehouseOrderpoint, self.sudo().with_context(ub_jaga_aturan=True))._unlink_processed_orderpoints()
+        return (dihapus - dihapus.exists()).with_env(self.env)  # yang dijaga tidak ikut dikeluarkan dari laporan
+
     def action_replenish_auto(self):
         cek_peran(self.env, MANAJER, pesan=_("Pengadaan otomatis hanya dapat diaktifkan Manajer Operasional."))
         return super().action_replenish_auto()
