@@ -109,12 +109,26 @@ export class SesiMejaButton extends Component {
         return this.order.get_orderlines().some((line) => line.ub_sesi_meja_id === sesiId);
     }
 
+    // UC-09 langkah 8: rincian per periode tarif (data segar dari refresh() di click) sebelum Admin mengonfirmasi.
+    rincianTeks(sesi) {
+        const rp = (nilai) => this.env.utils.formatCurrency(nilai);
+        const periode = (sesi.rincian || []).map(
+            (r) => `${r.mulai}–${r.selesai} · ${r.tarif} (${rp(r.tarif_per_jam)}/jam) · ${r.menit} mnt · ${rp(r.biaya)}`
+        );
+        return [
+            _t("Rincian periode tarif:"),
+            ...periode,
+            _t("Durasi aktual %s menit, ditagihkan %s menit.", sesi.durasi_menit, sesi.menit_ditagih),
+            _t("Total biaya sewa %s.", rp(sesi.biaya_sewa)),
+            _t("Biaya final dihitung pada menit konfirmasi; baris Sewa Meja akan ditambahkan ke pesanan."),
+        ].join("\n");
+    }
+
     async selesai() {
         const sesi = this.state.sesi;
         const { confirmed } = sesi.status === "selesai" ? { confirmed: true } : await this.popup.add(ConfirmPopup, {
             title: _t("Selesai sesi meja?"),
-            body: _t("Durasi %s menit, tarif %s, biaya sewa %s. Baris Sewa Meja akan ditambahkan ke pesanan.",
-                sesi.durasi_menit, sesi.tarif, this.env.utils.formatCurrency(sesi.biaya_sewa)),
+            body: this.rincianTeks(sesi),
         });
         if (!confirmed) {
             return;

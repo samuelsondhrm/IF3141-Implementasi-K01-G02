@@ -8,4 +8,11 @@
             <span t-esc="label"/>
         </button>
     </t>
+
+    <!-- G6: isi popup konfirmasi (rincian periode tarif) ditulis per baris. -->
+    <t t-name="unlimited_billiard.ConfirmPopup" t-inherit="point_of_sale.ConfirmPopup" t-inherit-mode="extension">
+        <xpath expr="//main" position="attributes">
+            <attribute name="style">white-space: pre-line</attribute>
+        </xpath>
+    </t>
 </templates>
