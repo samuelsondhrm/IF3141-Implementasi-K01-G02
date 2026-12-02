@@ -13,6 +13,8 @@ class TestStockOpname(TransactionCase):
 
     def _ajukan(self, kurang=1.0):
         rec = self.Opname.with_user(self.ujang).create({})
+        # G1: semua bahan wajib Dihitung sebelum diajukan.
+        rec.line_ids.with_user(self.ujang).write({"sudah_dihitung": True})
         line = rec.line_ids.filtered(lambda l: l.bahan_id == self.ayam)
         line.jumlah_fisik = line.stok_sistem - kurang
         rec.action_ajukan()
@@ -61,6 +63,7 @@ class TestStockOpname(TransactionCase):
     def test_selisih_m4_rp14200_dan_laporan_owner(self):
         ref = self.env.ref
         rec = self.Opname.with_user(self.ujang).create({})
+        rec.line_ids.with_user(self.ujang).write({"sudah_dihitung": True})
         kurang = {ref("unlimited_billiard.b03"): 2, ref("unlimited_billiard.b10"): 0.3, ref("unlimited_billiard.b11"): 20}
         for line in rec.line_ids.filtered(lambda l: l.bahan_id in kurang):
             line.jumlah_fisik = line.stok_sistem - kurang[line.bahan_id]
@@ -99,3 +102,48 @@ class TestStockOpname(TransactionCase):
             rec.with_user(self.ujang).write({"status": "tervalidasi"})
         with self.assertRaises(AccessError):
             self.Opname.with_user(self.env.ref("unlimited_billiard.user_rina")).create({})
+
+    # --- G1 (UC-14 langkah 9–10): bahan wajib ditandai Dihitung sebelum diajukan -------------------------------
+
+    def test_ajukan_ditolak_bila_ada_bahan_belum_dihitung(self):
+        awal = self.ayam.qty_available
+        rec = self.Opname.with_user(self.ujang).create({})
+        (rec.line_ids - rec.line_ids.filtered(lambda l: l.bahan_id == self.ayam)).write({"sudah_dihitung": True})
+        with self.assertRaisesRegex(UserError, self.ayam.name):
+            rec.action_ajukan()
+        self.assertEqual(rec.status, "draf")
+        self.assertEqual(rec.jumlah_belum_dihitung, 1)
+        self.ayam.invalidate_recordset(["qty_available"])
+        self.assertEqual(self.ayam.qty_available, awal)
+
+    def test_isi_jumlah_fisik_menandai_dihitung(self):
+        rec = self.Opname.with_user(self.ujang).create({})
+        self.assertFalse(any(rec.line_ids.mapped("sudah_dihitung")), "baris baru belum Dihitung")
+        line = rec.line_ids.filtered(lambda l: l.bahan_id == self.ayam)
+        line.jumlah_fisik = line.stok_sistem - 1
+        self.assertTrue(line.sudah_dihitung)
+        rec.action_segarkan()
+        self.assertTrue(line.sudah_dihitung, "Segarkan tidak mereset hasil hitung")
+
+    def test_penanda_dihitung_terkunci_setelah_diajukan(self):
+        rec, line = self._ajukan()
+        with self.assertRaises(UserError):
+            line.with_user(self.ujang).sudah_dihitung = False
+
+    def test_tandai_semua_dihitung_tercatat(self):
+        rec = self.Opname.with_user(self.ujang).create({})
+        line = rec.line_ids.filtered(lambda l: l.bahan_id == self.ayam)
+        line.jumlah_fisik = line.stok_sistem - 1
+        jumlah = len(rec.line_ids) - 1
+        rec.action_tandai_semua_dihitung()
+        self.assertEqual(rec.jumlah_belum_dihitung, 0)
+        self.assertEqual(line.jumlah_fisik, line.stok_sistem - 1, "hasil hitung yang sudah diisi tidak berubah")
+        pesan = rec.message_ids.filtered(lambda m: "Tandai Semua Dihitung" in (m.body or ""))
+        self.assertEqual(len(pesan), 1)
+        self.assertIn(str(jumlah), pesan.body)
+        rec.action_ajukan()
+        self.assertEqual(rec.status, "menunggu_validasi")
+        with self.assertRaises(UserError):
+            rec.action_tandai_semua_dihitung()
+        with self.assertRaises(AccessError):
+            self.Opname.with_user(self.env.ref("unlimited_billiard.user_rina")).browse(rec.id).action_tandai_semua_dihitung()
