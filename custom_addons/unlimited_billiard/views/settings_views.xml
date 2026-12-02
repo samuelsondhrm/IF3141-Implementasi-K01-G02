@@ -7,6 +7,19 @@
     <function model="res.groups" name="write"
               eval="[[ref('base.group_user')], {'implied_ids': [(4, ref('uom.group_uom'))]}]"/>
 
+    <!-- FR-14 (D1): pengguna baru menyalin grup Template User (base.default_user, noupdate) yang oleh modul bawaan
+         diberi hak Administrator POS/Inventory/Purchase/Accounting. Sisakan Internal User; peran dipilih Manajer. -->
+    <function model="res.users" name="write"
+              eval="[[ref('base.default_user')], {'groups_id': [(6, 0, [ref('base.group_user')])]}]"/>
+    <!-- FR-14 (D4): bangun ulang form grup pengguna agar peran UB tampil sebagai pilihan tanpa mode debug. -->
+    <function model="res.groups" name="_update_user_groups_view"/>
+
+    <!-- FR-14 (D5): daftar pengguna hanya untuk Manajer/Administrator; pemuatan lewat URL ditolak di
+         controllers/aksi.py. Hak baca res.users bawaan tetap ada (dibutuhkan Odoo untuk nama pengguna, chatter, dll.). -->
+    <record id="base.action_res_users" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_erp_manager')])]"/>
+    </record>
+
     <!-- FR-07 op. (2): semua PO butuh Approve Order Manajer (bawaan hanya di atas nilai tertentu).
          FR-03 (R-02): stok real-time; pemotongan per butir saat Simpan Pesanan dilakukan modul ini. -->
     <function model="res.company" name="write"
