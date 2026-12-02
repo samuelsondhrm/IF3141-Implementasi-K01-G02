@@ -104,6 +104,17 @@ class TestKonfigurasi(TransactionCase):
         self.assertEqual(rfq.state, "draft", "Order Once hanya membuat draf; tetap perlu persetujuan Manajer")
         self.assertTrue(orderpoint.exists(), "aturan stok minimum tidak ikut terhapus")
 
+    def test_buka_replenishment_tidak_menghapus_aturan(self):
+        """FR-06 / F-14: membuka Replenishment tidak menghapus aturan stok minimum dan tidak galat untuk Admin/Kitchen."""
+        Orderpoint = self.env["stock.warehouse.orderpoint"].with_context(active_test=False)
+        aturan = Orderpoint.search([("product_min_qty", ">", 0)])
+        self.assertTrue(aturan)
+        for user in (self.bayu, self.rina, self.ujang):
+            Orderpoint.with_user(user).action_open_orderpoints()
+            self.assertEqual(aturan.exists(), aturan, user.login)
+        with self.assertRaises(AccessError):  # Owner tidak memegang data stok
+            Orderpoint.with_user(self.hendra).action_open_orderpoints()
+
     def test_laporan_penjualan_per_kategori_produk(self):
         """FR-11 op. 1 (D13): Laporan Penjualan dikelompokkan Product Category = sewa meja, F&B, parkir, keanggotaan."""
         ref, env = self.env.ref, self.env(user=self.rina)
