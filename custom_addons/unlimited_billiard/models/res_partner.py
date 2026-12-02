@@ -128,9 +128,16 @@ class ResPartner(models.Model):
         hasil = super().check_field_access_rights(operation, field_names)
         if operation != "read" or not self._ub_kontak_tertutup():
             return hasil
-        if field_names and FIELD_KONTAK.intersection(field_names):
+        if field_names and FIELD_KONTAK.intersection(field_names) and not self.env.context.get("ub_prefetch"):
             raise AccessError(_("Owner dan Kitchen tidak dapat membaca kontak pelanggan."))
         return [f for f in hasil if f not in FIELD_KONTAK]
+
+    def _fetch_field(self, field):
+        # Membaca satu kolom ikut mem-prefetch kolom lain (mis. user.tz saat login browser); kolom kontak di prefetch
+        # dilewati, bukan ditolak. Kolom kontak yang diminta langsung tetap ditolak.
+        if field.name in FIELD_KONTAK or not self._ub_kontak_tertutup():
+            return super()._fetch_field(field)
+        return super(ResPartner, self.with_context(ub_prefetch=True))._fetch_field(field)
 
     def _export_rows(self, fields, *args, **kwargs):
         # Ekspor membaca nilai langsung (juga lewat relasi, mis. partner_id/phone), tidak lewat read().
