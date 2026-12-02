@@ -119,7 +119,7 @@ class StockWarehouseOrderpoint(models.Model):
     _inherit = "stock.warehouse.orderpoint"
 
     def action_replenish(self, force_to_max=False):
-        cek_peran(self.env, ADMIN, pesan=_("Draf PO dari Replenishment dibuat oleh Admin; Kitchen hanya memantau."))
+        cek_peran(self.env, ADMIN, pesan=_("Order Once (draf PO dari Replenishment) hanya dapat dilakukan oleh Admin."))
         # sudo setelah cek peran: Odoo ikut menulis/menghapus aturan manual sementara, sedangkan Admin hanya
         # boleh membaca aturan stok minimum (master data Manajer). PO yang terbentuk tetap draf.
         return super(StockWarehouseOrderpoint, self.sudo().with_context(ub_jaga_aturan=True)).action_replenish(
