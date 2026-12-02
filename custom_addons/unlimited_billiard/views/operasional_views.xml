@@ -126,6 +126,7 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
                 <group string="Rekap Penutupan (FR-10)" invisible="state != 'closed'">
+                    <field name="ub_status_kas" widget="badge" decoration-success="ub_status_kas == 'ditutup'" decoration-warning="ub_status_kas == 'dikoreksi'" decoration-info="ub_status_kas == 'terbuka'"/>
                     <field name="ub_kas_seharusnya"/>
                     <field name="ub_selisih_kas"/>
                     <field name="closing_notes" readonly="1"/>
@@ -146,6 +147,17 @@
         </field>
     </record>
 
+    <record id="pos_session_tree_ub_kas" model="ir.ui.view">
+        <field name="name">pos.session.tree.ub.kas</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_tree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="after">
+                <field name="ub_status_kas" widget="badge" decoration-success="ub_status_kas == 'ditutup'" decoration-warning="ub_status_kas == 'dikoreksi'" decoration-info="ub_status_kas == 'terbuka'"/>
+            </field>
+        </field>
+    </record>
+
     <record id="ub_laporan_kas_view_tree" model="ir.ui.view">
         <field name="name">ub.laporan.kas.tree</field>
         <field name="model">ub.laporan.kas</field>
@@ -157,6 +169,7 @@
                 <field name="start_at"/>
                 <field name="stop_at"/>
                 <field name="state"/>
+                <field name="status_kas" widget="badge" decoration-success="status_kas == 'ditutup'" decoration-warning="status_kas == 'dikoreksi'" decoration-info="status_kas == 'terbuka'"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="kas_awal"/>
                 <field name="tunai" sum="Total"/>
@@ -180,6 +193,7 @@
         <field name="arch" type="xml">
             <pivot string="Rekap Kas per Shift">
                 <field name="start_at" type="row" interval="day"/>
+                <field name="status_kas" type="col"/>
                 <field name="tunai" type="measure"/>
                 <field name="edc" type="measure"/>
                 <field name="qris" type="measure"/>
@@ -198,6 +212,7 @@
                 <field name="user_id"/>
                 <filter name="filter_ditutup" string="Ditutup" domain="[('state', '=', 'closed')]"/>
                 <filter name="filter_selisih" string="Ada Selisih" domain="[('selisih_akhir', '!=', 0)]"/>
+                <filter name="filter_dikoreksi" string="Dikoreksi" domain="[('status_kas', '=', 'dikoreksi')]"/>
                 <filter name="filter_start" string="Tanggal" date="start_at"/>
                 <group expand="0" string="Group By">
                     <filter name="group_hari" string="Hari" context="{'group_by': 'start_at:day'}"/>

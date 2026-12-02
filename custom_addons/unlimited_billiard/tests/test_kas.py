@@ -53,6 +53,9 @@ class TestKas(TransactionCase):
         self._tutup(sesi, seharusnya - 1000, "Uang kembalian Rp1.000 terselip")
         self.assertEqual(sesi.state, "closed")
         self.assertEqual((sesi.ub_kas_seharusnya, sesi.ub_selisih_kas), (seharusnya, -1000))
+        # G4 (STD 1.1.c): status kas turunan sebelum koreksi.
+        self.assertEqual(sesi.ub_status_kas, "ditutup")
+        self.assertEqual(self.env["ub.laporan.kas"].search([("sesi", "=", sesi.name)]).status_kas, "ditutup")
 
         order_admin = order.with_user(self.rina)
         with self.assertRaises(UserError):
@@ -78,9 +81,23 @@ class TestKas(TransactionCase):
         rekap = self.env["ub.laporan.kas"].with_user(self.hendra).search([("sesi", "=", sesi.name)])
         self.assertEqual((rekap.tunai, rekap.qris, rekap.edc, rekap.total), (26000, 14000, 0, 40000))
         self.assertEqual((rekap.selisih_kas, rekap.koreksi, rekap.selisih_akhir), (-1000, 1000, 0))
+        # G4: sesi berstatus Dikoreksi di sesi dan rekap (dibaca Owner), alasan tercatat di chatter sesi.
+        self.assertEqual(sesi.ub_status_kas, "dikoreksi")
+        self.assertEqual(rekap.status_kas, "dikoreksi")
+        self.assertTrue(sesi.message_ids.filtered(lambda m: "Rp1.000 ditemukan di laci" in (m.body or "")))
         self.assertEqual(rekap.keterangan, "Uang kembalian Rp1.000 terselip")
         self.assertTrue(rekap.export_data(["sesi", "user_id", "tunai", "edc", "qris", "total", "selisih_akhir",
                                            "keterangan"])["datas"])
+
+    def test_koreksi_bernilai_nol_tetap_dikoreksi(self):
+        sesi, _order = self._sesi_dengan_transaksi()
+        self.assertEqual(sesi.ub_status_kas, "terbuka")
+        self.assertTrue(self._tutup(sesi, sesi.cash_register_balance_end, "")["successful"])
+        self.env["ub.koreksi.kas"].with_user(self.bayu).create(
+            {"session_id": sesi.id, "nilai_sesudah": sesi.cash_register_balance_end_real, "alasan": "Hitung ulang, sama"})
+        self.assertEqual(sesi.ub_status_kas, "dikoreksi")
+        rekap = self.env["ub.laporan.kas"].search([("sesi", "=", sesi.name)])
+        self.assertEqual((rekap.koreksi, rekap.status_kas), (0, "dikoreksi"))
 
     def test_hari_h_kas_awal_masuk_kas_seharusnya(self):
         """FR-10 Hari H: kas awal 500.000 + tunai 139.000 (EDC/QRIS bukan tunai), dihitung 638.000 → seharusnya
