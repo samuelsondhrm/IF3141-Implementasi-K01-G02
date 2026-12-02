@@ -30,6 +30,9 @@
                 <header>
                     <button name="action_segarkan" type="object" string="Segarkan Stok Sistem"
                             invisible="status != 'draf' or not id"/>
+                    <button name="action_tandai_semua_dihitung" type="object" string="Tandai Semua Dihitung"
+                            invisible="status != 'draf' or not id or not jumlah_belum_dihitung"
+                            confirm="Bahan yang belum dihitung akan dianggap sama dengan stok sistem dan pemakaian tombol ini dicatat. Lanjutkan?"/>
                     <button name="action_ajukan" type="object" string="Ajukan Validasi" class="btn-primary"
                             invisible="status != 'draf' or not id"/>
                     <button name="action_validasi" type="object" string="Validasi" class="btn-primary"
@@ -44,6 +47,10 @@
                 <sheet>
                     <div class="oe_title">
                         <h1><field name="display_name"/></h1>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="status != 'draf' or not jumlah_belum_dihitung">
+                        <field name="jumlah_belum_dihitung" class="fw-bold"/> bahan belum ditandai Dihitung.
+                        Semua bahan wajib Dihitung sebelum diajukan.
                     </div>
                     <group>
                         <group>
@@ -63,7 +70,9 @@
                                placeholder="Wajib diisi Manajer Operasional sebelum menekan Kembalikan"/>
                     </group>
                     <field name="line_ids" readonly="status != 'draf'">
-                        <tree editable="bottom" create="0" delete="0" decoration-danger="is_berbeda">
+                        <tree editable="bottom" create="0" delete="0" decoration-danger="is_berbeda"
+                              decoration-warning="not sudah_dihitung and not is_berbeda">
+                            <field name="sudah_dihitung"/>
                             <field name="bahan_id" readonly="1"/>
                             <field name="stok_sistem"/>
                             <field name="jumlah_fisik"/>
@@ -93,6 +102,8 @@
                 <filter name="filter_menunggu" string="Menunggu Validasi"
                         domain="[('status', '=', 'menunggu_validasi')]"/>
                 <filter name="filter_tervalidasi" string="Tervalidasi" domain="[('status', '=', 'tervalidasi')]"/>
+                <filter name="filter_belum_dihitung" string="Belum Dihitung"
+                        domain="[('status', '=', 'draf'), ('line_ids.sudah_dihitung', '=', False)]"/>
                 <group expand="0" string="Group By">
                     <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
                     <filter name="group_bulan" string="Bulan" context="{'group_by': 'tanggal:month'}"/>

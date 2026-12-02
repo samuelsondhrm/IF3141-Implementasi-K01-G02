@@ -33,6 +33,12 @@ class StockOpname(models.Model):
     nilai_selisih_absolut = fields.Monetary(string="Nilai Selisih Absolut", compute="_compute_selisih", store=True)
     persen_selisih = fields.Float(string="% Selisih", compute="_compute_selisih", store=True, digits=(16, 2),
                                  group_operator="avg")
+    jumlah_belum_dihitung = fields.Integer(string="Bahan Belum Dihitung", compute="_compute_jumlah_belum_dihitung")
+
+    @api.depends("line_ids.sudah_dihitung")
+    def _compute_jumlah_belum_dihitung(self):
+        for rec in self:
+            rec.jumlah_belum_dihitung = len(rec.line_ids.filtered(lambda l: not l.sudah_dihitung))
 
     @api.depends("line_ids.selisih_rupiah", "line_ids.stok_sistem", "line_ids.harga_pokok")
     def _compute_selisih(self):
@@ -103,7 +109,7 @@ class StockOpname(models.Model):
                 if product in existing:
                     existing[product].write({"stok_sistem": stok, "harga_pokok": product.standard_price})
                 else:
-                    # Jumlah fisik diisi awal = stok sistem; petugas cukup mengubah yang berbeda.
+                    # Jumlah fisik diisi awal = stok sistem; baris baru belum Dihitung (UC-14 langkah 9).
                     rec.line_ids = [fields.Command.create({
                         "bahan_id": product.id, "stok_sistem": stok, "jumlah_fisik": stok,
                         "harga_pokok": product.standard_price,
@@ -113,7 +119,30 @@ class StockOpname(models.Model):
         cek_peran(self.env, KITCHEN, pesan=_("Stock opname diajukan oleh Kitchen."))
         self._kunci()
         self._cek_status("draf")
+        for rec in self:
+            # UC-14 langkah 9–10: semua bahan wajib ditandai Dihitung; yang belum disebutkan namanya.
+            belum = rec.line_ids.filtered(lambda l: not l.sudah_dihitung)
+            if belum:
+                nama = belum[:10].mapped("bahan_id.display_name")
+                if len(belum) > 10:
+                    nama.append(_("dan %s bahan lainnya", len(belum) - 10))
+                raise UserError(_("Pengajuan ditolak. Bahan berikut belum ditandai Dihitung: %s.", ", ".join(nama)))
         self.sudo().write({"status": "menunggu_validasi"})
+
+    def action_tandai_semua_dihitung(self):
+        """Kompromi demo atas UC-14 langkah 9: bahan yang belum dihitung dianggap sama dengan stok sistem.
+        Pemakaiannya dicatat di chatter (akun + jumlah bahan) agar bisa dibedakan dari hitung per bahan."""
+        cek_peran(self.env, KITCHEN, pesan=_("Stock opname dicatat oleh Kitchen."))
+        self._kunci()
+        self._cek_status("draf")
+        for rec in self:
+            belum = rec.line_ids.filtered(lambda l: not l.sudah_dihitung)
+            if not belum:
+                continue
+            belum.write({"sudah_dihitung": True})
+            rec.sudo().message_post(body=_(
+                "%(akun)s memakai Tandai Semua Dihitung: %(jumlah)s bahan ditandai Dihitung "
+                "dengan jumlah fisik sesuai isian saat itu.", akun=self.env.user.name, jumlah=len(belum)))
 
     def action_kembalikan(self):
         self._cek_manajer()
@@ -162,6 +191,7 @@ class StockOpnameLine(models.Model):
     harga_pokok = fields.Monetary(readonly=True)
     selisih_rupiah = fields.Monetary(compute="_compute_selisih", store=True)
     is_berbeda = fields.Boolean(string="Berbeda", compute="_compute_selisih", store=True)
+    sudah_dihitung = fields.Boolean(string="Dihitung", default=False)
 
     _sql_constraints = [
         ("bahan_unik", "unique(opname_id, bahan_id)", "Bahan sudah ada di stock opname ini."),
@@ -196,6 +226,8 @@ class StockOpnameLine(models.Model):
     def write(self, vals):
         self._cek_draf(self.opname_id)
         self._cek_nilai_sistem(self.env, vals)
+        if not self.env.su and "jumlah_fisik" in vals and "sudah_dihitung" not in vals:
+            vals = dict(vals, sudah_dihitung=True)
         return super().write(vals)
 
     def unlink(self):
