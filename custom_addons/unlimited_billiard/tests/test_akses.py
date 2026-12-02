@@ -1,3 +1,5 @@
+import re
+
 from lxml import etree
 
 from odoo import Command
@@ -171,6 +173,16 @@ class TestAkses(TransactionCase):
             self.assertEqual(self.env["res.partner"].with_user(user).browse(andi.id).read(["phone"])[0]["phone"],
                              andi.phone)
 
+    def test_owner_dan_kitchen_login_browser(self):
+        """D6 regresi: login browser membaca user.tz (field partner) sebagai user; prefetch kolom kontak tidak boleh galat."""
+        for user in (self.hendra, self.ujang):
+            self.env.invalidate_all()
+            sendiri = user.with_user(user)
+            sendiri.tz, sendiri.login_date  # res_users._login; galat AccessError bila prefetch ditolak
+            self.env.invalidate_all()
+            self.assertEqual(self.env.ref("unlimited_billiard.pelanggan_andi").with_user(user).name,
+                             self.env.ref("unlimited_billiard.pelanggan_andi").name)
+
     def test_manajer_kelola_peran_tanpa_eskalasi(self):
         Users = self.env["res.users"].with_user(self.bayu)
         dimas = Users.browse(self.env.ref("unlimited_billiard.user_dimas").id)
@@ -197,6 +209,16 @@ class TestLogin(HttpCase):
         with self.assertRaises(AccessDenied):
             self.authenticate("lina.admin", "unlimited123")
         self.authenticate("rina.admin", "unlimited123")
+
+    def test_login_browser_kitchen_owner(self):
+        """D6 regresi: halaman login mengirim cookie tz sehingga Odoo membaca user.tz; Kitchen/Owner tetap bisa masuk."""
+        for login in ("ujang.kitchen", "hendra.owner"):
+            self.opener.cookies.clear()
+            self.opener.cookies.set("tz", "Asia/Jakarta")
+            csrf = re.search(r'name="csrf_token" value="([^"]+)"', self.url_open("/web/login").text).group(1)
+            res = self.url_open("/web/login", data={"login": login, "password": "unlimited123", "csrf_token": csrf},
+                                allow_redirects=False)
+            self.assertEqual(res.status_code, 303, login)
 
     def test_daftar_pengguna_lewat_url_hanya_manajer(self):
         """FR-14 (D5): /web#action=base.action_res_users ditolak untuk Admin, bukan hanya menunya disembunyikan."""
