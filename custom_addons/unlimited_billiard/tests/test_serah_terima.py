@@ -73,3 +73,38 @@ class TestSerahTerima(TransactionCase):
     def test_penerima_harus_kitchen(self):
         with self.assertRaises(ValidationError):
             self.Serah.with_user(self.ujang).create({"penerima_id": self.env.ref("unlimited_billiard.user_rina").id})
+
+    # --- G5: STD 1.1.e / UC-16/17, FR-05 langkah 6 dan uji negatif 2–3 ------------------------------------------
+
+    def test_penanda_tanpa_konfirmasi(self):
+        rec = self._buat()
+        self.assertTrue(rec.is_tanpa_konfirmasi)
+        rec.with_user(self.fajar).action_konfirmasi()
+        self.assertFalse(rec.is_tanpa_konfirmasi)
+        keberatan = self._buat().with_user(self.fajar)
+        keberatan.keberatan = "Telur kurang 2 butir"
+        keberatan.action_catat_keberatan()
+        self.assertTrue(keberatan.is_tanpa_konfirmasi)
+        self.assertEqual(self.Serah.search([("is_tanpa_konfirmasi", "=", True), ("id", "in", (rec | keberatan).ids)]),
+                         keberatan)
+
+    def test_catatan_penerima_hanya_penerima(self):
+        rec = self._buat()
+        with self.assertRaises(UserError):
+            rec.with_user(self.ujang).write({"catatan_penerima": "ditulis penyerah"})
+        rec.with_user(self.fajar).write({"catatan_penerima": "Diterima, kulkas 2 dingin"})
+        rec.with_user(self.fajar).action_konfirmasi()
+        self.assertEqual(rec.catatan_penerima, "Diterima, kulkas 2 dingin")
+
+    def test_keterangan_pasca_final_lewat_chatter(self):
+        rec = self._buat()
+        rec.with_user(self.fajar).action_konfirmasi()
+        for user in (self.fajar, self.ujang, self.env.ref("unlimited_billiard.user_bayu")):
+            with self.subTest(user=user.login):
+                rec.with_user(user).message_post(body="Keterangan tambahan %s" % user.login, message_type="comment",
+                                                 subtype_xmlid="mail.mt_note")
+        self.assertEqual(len(rec.message_ids.filtered(lambda m: "Keterangan tambahan" in (m.body or ""))), 3)
+        with self.assertRaises(UserError):
+            rec.with_user(self.fajar).write({"catatan": "ubah isi"})
+        with self.assertRaises(UserError):
+            rec.with_user(self.fajar).write({"catatan_penerima": "ubah setelah final"})
