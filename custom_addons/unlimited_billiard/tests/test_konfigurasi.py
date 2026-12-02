@@ -114,6 +114,13 @@ class TestKonfigurasi(TransactionCase):
             self.assertEqual(aturan.exists(), aturan, user.login)
         with self.assertRaises(AccessError):  # Owner tidak memegang data stok
             Orderpoint.with_user(self.hendra).action_open_orderpoints()
+        # Menu memanggil server action; tanpa groups_id Odoo mensyaratkan hak tulis aturan (hanya Inventory Admin).
+        aksi = self.env.ref("stock.action_replenishment")
+        for user in (self.bayu, self.rina, self.ujang):
+            self.assertEqual(aksi.with_user(user).run()["res_model"], "stock.warehouse.orderpoint", user.login)
+        with self.assertRaises(AccessError):
+            aksi.with_user(self.hendra).run()
+        self.assertEqual(aturan.exists(), aturan)
 
     def test_laporan_penjualan_per_kategori_produk(self):
         """FR-11 op. 1 (D13): Laporan Penjualan dikelompokkan Product Category = sewa meja, F&B, parkir, keanggotaan."""

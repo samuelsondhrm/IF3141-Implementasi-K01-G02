@@ -45,6 +45,10 @@
     <record id="stock.menu_reordering_rules_replenish" model="ir.ui.menu">
         <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
     </record>
+    <!-- Menu di atas menjalankan server action ini; tanpa groups_id Odoo mensyaratkan hak tulis aturan stok minimum. -->
+    <record id="stock.action_replenishment" model="ir.actions.server">
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_manager')), (4, ref('group_ub_admin')), (4, ref('group_ub_kitchen'))]"/>
+    </record>
 
     <!-- Printer Kitchen diarahkan ke Odoo sendiri (controllers/kitchen_ticket.py).
          Harus sama dengan alamat yang dibuka di browser; ubah bila ODOO_PORT bukan 8069. -->
