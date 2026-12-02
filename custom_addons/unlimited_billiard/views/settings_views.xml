@@ -59,6 +59,23 @@
     <function model="product.product" name="write"
               eval="[[ref('loyalty.gift_card_product_50'), ref('loyalty.ewallet_product_50')], {'available_in_pos': False}]"/>
 
+    <!-- FR-13: Member Malam = diskon 20% (percentage). Daftar aturan mode dasar hanya menampilkan Fixed Price,
+         sehingga aturan persen tampil 0.00; kolom Diskon (%) menampilkan dan mengubah nilai persennya. -->
+    <record id="product_pricelist_view_diskon_persen" model="ir.ui.view">
+        <field name="name">product.pricelist.form.diskon.persen</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//tree[@groups='!product.group_sale_pricelist']/field[@name='fixed_price']" position="attributes">
+                <attribute name="invisible">compute_price != 'fixed'</attribute>
+            </xpath>
+            <xpath expr="//tree[@groups='!product.group_sale_pricelist']/field[@name='fixed_price']" position="after">
+                <field name="compute_price" column_invisible="True"/>
+                <field name="percent_price" string="Diskon (%)" invisible="compute_price != 'percentage'"/>
+            </xpath>
+        </field>
+    </record>
+
     <!-- Poin Unlimited memberi 0,0001 poin per Rp; 2 desimal bawaan menampilkannya sebagai 0.00. -->
     <record id="loyalty_rule_view_form_digits" model="ir.ui.view">
         <field name="name">loyalty.rule.form.digits</field>
