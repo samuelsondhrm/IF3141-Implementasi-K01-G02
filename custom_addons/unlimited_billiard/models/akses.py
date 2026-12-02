@@ -82,6 +82,15 @@ class ResGroups(models.Model):
         self._ub_hanya_sistem()
         return super().unlink()
 
+    @api.model
+    def get_groups_by_application(self):
+        # FR-14 (D4): grup UB tidak berantai implied, jadi Odoo menjadikannya kotak centang yang hanya tampil di
+        # mode debug. Satu akun satu peran, maka tampilkan sebagai pilihan (urut Owner, Kitchen, Admin, Manajer).
+        kategori = self.env.ref("unlimited_billiard.module_category_ub", raise_if_not_found=False)
+        return [(app, "selection", gs.sorted(lambda g: (len(g.trans_implied_ids & gs), g.id)), nama)
+                if app == kategori else (app, jenis, gs, nama)
+                for app, jenis, gs, nama in super().get_groups_by_application()]
+
 
 class ResUsers(models.Model):
     _inherit = "res.users"

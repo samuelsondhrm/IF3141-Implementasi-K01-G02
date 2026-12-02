@@ -3,7 +3,7 @@ from lxml import etree
 from odoo import Command
 from odoo.exceptions import AccessDenied, AccessError
 from odoo.tests import HttpCase, tagged
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import JsonRpcException, TransactionCase
 
 from .common import buka_sesi_kas
 
@@ -123,6 +123,36 @@ class TestAkses(TransactionCase):
         with self.assertRaises(AccessError):
             Rekap.with_user(self.ujang).search([])
 
+    def test_pengguna_baru_tanpa_hak_bawaan_template(self):
+        """FR-14 (D1): pengguna baru hanya mendapat grup yang dipilih Manajer."""
+        Users = self.env["res.users"].with_user(self.bayu)
+        kosong = Users.create({"name": "Uji Tanpa Grup", "login": "uji.kosong"})
+        dapur = Users.create({"name": "Uji Kitchen", "login": "uji.kitchen",
+                              "groups_id": [Command.set([self.env.ref("unlimited_billiard.group_ub_kitchen").id])]})
+        self.assertTrue(kosong.has_group("base.group_user"))
+        for grup in ("point_of_sale.group_pos_user", "stock.group_stock_manager", "purchase.group_purchase_user",
+                     "account.group_account_manager", "mrp.group_mrp_manager", "base.group_partner_manager",
+                     "base.group_erp_manager", "unlimited_billiard.group_ub_admin"):
+            self.assertFalse(kosong.has_group(grup), grup)
+            self.assertFalse(dapur.has_group(grup), grup)
+        self.assertTrue(dapur.has_group("unlimited_billiard.group_ub_kitchen"))
+
+    def test_peran_ub_tampil_tanpa_debug(self):
+        """FR-14 (D4): peran UB dipilih di form pengguna tanpa mode debug."""
+        ub = self.env["res.groups"].search([("category_id", "=", self.env.ref("unlimited_billiard.module_category_ub").id)])
+        urut = ub.sorted(lambda g: (len(g.trans_implied_ids & ub), g.id))
+        self.assertEqual(urut[-1], self.env.ref("unlimited_billiard.group_ub_manajer"))
+        nama = "sel_groups_" + "_".join(str(i) for i in urut.ids)
+        # Tanpa request, node groups="base.group_no_one" dibuang seperti saat mode debug mati.
+        form = self.env.ref("base.view_users_form").id
+        arch = self.env["res.users"].with_user(self.bayu).get_views([(form, "form")])["views"]["form"]["arch"]
+        self.assertIn('name="%s"' % nama, arch)
+        self.assertEqual(self.bayu.read([nama])[0][nama], self.env.ref("unlimited_billiard.group_ub_manajer").id)
+        dimas = self.env["res.users"].with_user(self.bayu).browse(self.env.ref("unlimited_billiard.user_dimas").id)
+        dimas.write({nama: self.env.ref("unlimited_billiard.group_ub_kitchen").id})  # Admin → Kitchen
+        self.assertTrue(dimas.has_group("unlimited_billiard.group_ub_kitchen"))
+        self.assertFalse(dimas.has_group("unlimited_billiard.group_ub_admin"))
+
     def test_manajer_kelola_peran_tanpa_eskalasi(self):
         Users = self.env["res.users"].with_user(self.bayu)
         dimas = Users.browse(self.env.ref("unlimited_billiard.user_dimas").id)
@@ -149,3 +179,13 @@ class TestLogin(HttpCase):
         with self.assertRaises(AccessDenied):
             self.authenticate("lina.admin", "unlimited123")
         self.authenticate("rina.admin", "unlimited123")
+
+    def test_daftar_pengguna_lewat_url_hanya_manajer(self):
+        """FR-14 (D5): /web#action=base.action_res_users ditolak untuk Admin, bukan hanya menunya disembunyikan."""
+        self.authenticate("rina.admin", "unlimited123")
+        with self.assertRaisesRegex(JsonRpcException, "AccessError"):
+            self.make_jsonrpc_request("/web/action/load", {"action_id": "base.action_res_users"})
+        self.make_jsonrpc_request("/web/action/load", {"action_id": "unlimited_billiard.ub_pelanggan_action"})
+        self.authenticate("bayu.manajer", "unlimited123")
+        aksi = self.make_jsonrpc_request("/web/action/load", {"action_id": "base.action_res_users"})
+        self.assertEqual(aksi["res_model"], "res.users")
