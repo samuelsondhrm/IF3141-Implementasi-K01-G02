@@ -46,6 +46,20 @@
             <field name="name">Keanggotaan</field>
             <field name="sequence" eval="7"/>
         </record>
+        <!-- Kategori produk untuk laporan penjualan per kategori (FR-11): pendapatan sewa meja, F&B, parkir,
+             keanggotaan. Kategori POS di atas hanya untuk tampilan layar kasir dan printer Kitchen. -->
+        <record id="categ_sewa_meja" model="product.category">
+            <field name="name">Sewa Meja</field>
+        </record>
+        <record id="categ_fnb" model="product.category">
+            <field name="name">F&amp;B</field>
+        </record>
+        <record id="categ_parkir" model="product.category">
+            <field name="name">Parkir</field>
+        </record>
+        <record id="categ_keanggotaan" model="product.category">
+            <field name="name">Keanggotaan</field>
+        </record>
         <record id="s01" model="res.partner">
             <field name="name">Toko Sembako Berkah Jaya</field>
             <field name="is_company" eval="True"/>
@@ -871,6 +885,27 @@
         </record>
         <function model="stock.quant" name="action_apply_inventory">
             <function eval="[[('id', 'in', [ref('quant_b01'), ref('quant_b02'), ref('quant_b03'), ref('quant_b04'), ref('quant_b05'), ref('quant_b06'), ref('quant_b07'), ref('quant_b08'), ref('quant_b09'), ref('quant_b10'), ref('quant_b11'), ref('quant_b12'), ref('quant_b13'), ref('quant_b14'), ref('quant_b15'), ref('quant_b16'), ref('quant_b17'), ref('quant_b18'), ref('quant_b19'), ref('quant_b20'), ref('quant_m11'), ref('quant_m12')])]]" model="stock.quant" name="search"/>
+        </function>
+    </data>
+
+    <!-- Di luar noupdate agar database lama ikut terisi saat upgrade (-u). Hanya produk yang masih di
+         kategori bawaan "All" yang dipindah, jadi perubahan kategori oleh Manajer tidak tertimpa. -->
+    <data>
+        <function model="product.product" name="write">
+            <value model="product.product" eval="obj().search([('id', '=', ref('sewa_meja')), ('categ_id', '=', ref('product.product_category_all'))]).ids"/>
+            <value eval="{'categ_id': ref('categ_sewa_meja')}"/>
+        </function>
+        <function model="product.product" name="write">
+            <value model="product.product" eval="obj().search([('id', 'in', [ref('m01'), ref('m02'), ref('m03'), ref('m04'), ref('m05'), ref('m06'), ref('m07'), ref('m08'), ref('m09'), ref('m10'), ref('m11'), ref('m12')]), ('categ_id', '=', ref('product.product_category_all'))]).ids"/>
+            <value eval="{'categ_id': ref('categ_fnb')}"/>
+        </function>
+        <function model="product.product" name="write">
+            <value model="product.product" eval="obj().search([('id', 'in', [ref('parkir_motor'), ref('parkir_mobil')]), ('categ_id', '=', ref('product.product_category_all'))]).ids"/>
+            <value eval="{'categ_id': ref('categ_parkir')}"/>
+        </function>
+        <function model="product.product" name="write">
+            <value model="product.product" eval="obj().search([('id', '=', ref('keanggotaan')), ('categ_id', '=', ref('product.product_category_all'))]).ids"/>
+            <value eval="{'categ_id': ref('categ_keanggotaan')}"/>
         </function>
     </data>
 </odoo>

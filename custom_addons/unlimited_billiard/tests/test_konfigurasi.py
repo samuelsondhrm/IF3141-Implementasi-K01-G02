@@ -1,8 +1,10 @@
+from datetime import datetime, timedelta
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase
 
-from .common import buat_pesanan_pos
+from .common import buat_pesanan_pos, data_pesanan, kirim_pesanan
 
 
 class TestKonfigurasi(TransactionCase):
@@ -101,3 +103,47 @@ class TestKonfigurasi(TransactionCase):
                                                      order="id desc", limit=1).order_id
         self.assertEqual(rfq.state, "draft", "Order Once hanya membuat draf; tetap perlu persetujuan Manajer")
         self.assertTrue(orderpoint.exists(), "aturan stok minimum tidak ikut terhapus")
+
+    def test_laporan_penjualan_per_kategori_produk(self):
+        """FR-11 op. 1 (D13): Laporan Penjualan dikelompokkan Product Category = sewa meja, F&B, parkir, keanggotaan."""
+        ref, env = self.env.ref, self.env(user=self.rina)
+        env["ub.sesi.meja"].sudo().search([("status", "!=", "selesai")]).write({"status": "selesai"})
+        mulai = datetime(2026, 11, 17, 10, 45) - timedelta(hours=7)
+        sesi = env["ub.sesi.meja"].sudo().create({
+            "meja_id": ref("unlimited_billiard.meja_03").id, "partner_id": ref("unlimited_billiard.pelanggan_rizky").id,
+            "pos_reference": "Order uji-kat-01", "jam_mulai": mulai})
+        sesi.write({"jam_selesai": mulai + timedelta(hours=2), "status": "selesai"})
+        data = data_pesanan(env, [
+            (ref("unlimited_billiard.sewa_meja"), 1, {"price_unit": sesi.biaya_sewa, "ub_sesi_meja_id": sesi.id}),
+            (ref("unlimited_billiard.m03"), 3), (ref("unlimited_billiard.m07"), 1), (ref("unlimited_billiard.m02"), 1),
+            (ref("unlimited_billiard.m09"), 1), (ref("unlimited_billiard.m12"), 1),
+            (ref("unlimited_billiard.parkir_motor"), 1), (ref("unlimited_billiard.parkir_mobil"), 1),
+            (ref("unlimited_billiard.keanggotaan"), 1)], partner=ref("unlimited_billiard.pelanggan_rizky"),
+            uid="uji-kat-01")
+        order = kirim_pesanan(env, data, draft=False)
+        self.env.flush_all()
+        hasil = self.env["report.pos.order"].with_user(self.bayu).read_group(
+            [("order_id", "=", order.id)], ["price_total:sum"], ["product_categ_id"])
+        self.assertEqual({g["product_categ_id"][1]: g["price_total"] for g in hasil},
+                         {"Sewa Meja": 44000, "F&B": 133000, "Parkir": 9000, "Keanggotaan": 375000})
+
+    def test_produk_jual_berkategori_dan_discount_tidak_dijual(self):
+        """D13: setiap produk yang dijual di POS punya kategori produk sendiri; D9: produk "Discount" bawaan
+        point_of_sale tidak tersedia di POS dan tidak dipakai hadiah Poin Unlimited (hadiah berupa produk)."""
+        semua = self.env.ref("product.product_category_all")
+        dijual = self.env["product.product"].search([("available_in_pos", "=", True), ("sale_ok", "=", True)])
+        self.assertFalse(dijual.filtered(lambda p: p.categ_id == semua).mapped("name"))
+        discount = self.env.ref("point_of_sale.product_product_consumable")
+        self.assertFalse(discount.available_in_pos)
+        reward = self.env.ref("unlimited_billiard.loyalty_poin_unlimited").reward_ids
+        self.assertEqual(reward.reward_type, "product")
+        self.assertNotEqual(reward.discount_line_product_id, discount)
+
+    def test_aturan_member_malam_tampil_diskon_20_persen(self):
+        """FR-13 (D7): aturan Member Malam = diskon 20% dan terlihat di daftar aturan pricelist."""
+        malam = self.env.ref("unlimited_billiard.pricelist_member_malam")
+        aturan = malam.item_ids
+        self.assertEqual((aturan.compute_price, aturan.percent_price), ("percentage", 20))
+        self.assertEqual(malam._get_product_price(self.env.ref("unlimited_billiard.sewa_meja"), 1.0), 29600)
+        arch = malam.with_user(self.bayu).get_views([(False, "form")])["views"]["form"]["arch"]
+        self.assertIn('name="percent_price"', arch)

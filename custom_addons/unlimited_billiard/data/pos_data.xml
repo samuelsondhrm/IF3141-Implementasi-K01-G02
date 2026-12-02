@@ -178,6 +178,12 @@
         <record id="bill_50000" model="pos.bill"><field name="name">50000</field><field name="value">50000</field></record>
         <record id="bill_100000" model="pos.bill"><field name="name">100000</field><field name="value">100000</field></record>
 
+        <!-- Produk "Discount" bawaan point_of_sale hanya dipakai modul pos_discount (tidak dipasang); hadiah
+             Poin Unlimited berupa produk (Es Teh Manis), jadi potongan manual tidak dijual di kasir (FR-13).
+             Lewat <function> karena record noupdate milik point_of_sale dilewati saat upgrade. -->
+        <function model="product.product" name="write"
+                  eval="[[ref('point_of_sale.product_product_consumable')], {'available_in_pos': False}]"/>
+
         <!-- Program Gift Cards dari modul loyalty dibuat sebelum mata uang perusahaan menjadi IDR. -->
         <function model="loyalty.program" name="write">
             <value eval="[ref('loyalty.gift_card_program')]"/>
