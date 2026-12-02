@@ -212,7 +212,7 @@ class SesiMeja(models.Model):
             "id": self.id, "status": self.status, "jenis_tarif": self.jenis_tarif,
             "jam_mulai": fields.Datetime.to_string(self.jam_mulai), "durasi_menit": self.durasi_menit,
             "biaya_sewa": self.biaya_sewa, "tarif": self.pricelist_id.name, "is_member": self.is_member,
-            "belum_ditagih": self.belum_ditagih,
+            "belum_ditagih": self.belum_ditagih, "partner_id": self.partner_id.id,
         }
         if self.status == "selesai":
             data.update(product_id=self.env.ref("unlimited_billiard.sewa_meja").id, keterangan=self._keterangan())
@@ -239,10 +239,18 @@ class SesiMeja(models.Model):
             raise UserError(_("Meja tidak valid untuk sesi biliar."))
         if partner_id and not self.env["res.partner"].browse(int(partner_id)).exists():
             partner_id = False
+        order = self.env["pos.order"].search([("pos_reference", "=", pos_reference)], limit=1)
+        lama = self.search([("meja_id", "=", meja.id), ("status", "!=", "selesai")], limit=1)
+        if lama and lama.pos_reference and lama.pos_reference != pos_reference and not (
+                lama.pos_order_id or self.env["pos.order"].search([("pos_reference", "=", lama.pos_reference)])).lines:
+            # Sesi yatim: pesanan asalnya ditinggalkan tanpa butir (kembali ke denah). Sesi diikutkan ke pesanan
+            # baru dengan jam mulai tetap, agar waktu main yang sudah berjalan tetap ditagih.
+            lama.write({"pos_reference": pos_reference, "pos_order_id": order.id,
+                        "partner_id": lama.partner_id.id or partner_id})
+            return lama._pos_data()
         sesi = self.create({
             "meja_id": meja.id, "pos_reference": pos_reference, "partner_id": partner_id,
-            "jenis_tarif": jenis_tarif, "durasi_dipesan": durasi_dipesan,
-            "pos_order_id": self.env["pos.order"].search([("pos_reference", "=", pos_reference)], limit=1).id,
+            "jenis_tarif": jenis_tarif, "durasi_dipesan": durasi_dipesan, "pos_order_id": order.id,
         })
         return sesi._pos_data()
 

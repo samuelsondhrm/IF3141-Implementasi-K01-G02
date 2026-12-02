@@ -141,6 +141,26 @@ class TestSesiMeja(TransactionCase):
         self.assertFalse(self.Sesi.pos_status("Order pesanan-lain", self.meja.id),
                          "pesanan lain di meja yang sama tidak bisa mengambil sesi milik pesanan lain")
 
+    def test_sesi_yatim_diikutkan_ke_pesanan_baru(self):
+        """D2: Mulai Sesi lalu kembali ke denah tanpa butir; pesanan baru di meja itu memakai sesi yang sama
+        (jam mulai tetap), sedangkan meja dengan pesanan berisi butir tetap menolak sesi kedua."""
+        env_rina = self.env(user=self.env.ref("unlimited_billiard.user_rina"))
+        Sesi = env_rina["ub.sesi.meja"]
+        lama = Sesi.pos_mulai(self.meja.id, "Order ub-yatim-0001", self.rizky.id)
+        baru = Sesi.pos_mulai(self.meja.id, "Order ub-yatim-0002")
+        self.assertEqual(baru["id"], lama["id"])
+        self.assertEqual(baru["partner_id"], self.rizky.id, "pelanggan dikembalikan ke pesanan baru")
+        sesi = Sesi.browse(baru["id"])
+        self.assertEqual((sesi.pos_reference, sesi.status, fields.Datetime.to_string(sesi.jam_mulai)),
+                         ("Order ub-yatim-0002", "berjalan", lama["jam_mulai"]))
+        self.assertEqual(Sesi.pos_status("Order ub-yatim-0002", self.meja.id)["id"], sesi.id)
+        order = buat_pesanan_pos(env_rina, [(self.env.ref("unlimited_billiard.m09"), 1)], draft=True,
+                                 uid="ub-yatim-0002")
+        self.assertEqual(sesi.pos_order_id, order)
+        with self.assertRaises(ValidationError):
+            Sesi.pos_mulai(self.meja.id, "Order ub-yatim-0003")
+        self.assertEqual(sesi.pos_reference, "Order ub-yatim-0002")
+
     def _bayar_dengan_sesi(self, uid, sesi=None, harga=None, tambah=()):
         baris = list(tambah)
         if sesi:
