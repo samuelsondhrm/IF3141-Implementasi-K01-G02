@@ -5,6 +5,9 @@ from odoo.tools import float_is_zero
 from .akses import MANAJER, cek_peran
 
 
+STATUS_KAS = [("terbuka", "Terbuka"), ("ditutup", "Ditutup"), ("dikoreksi", "Dikoreksi")]
+
+
 class PosSession(models.Model):
     """R-07 / FR-10, UC-05/12: kas awal wajib, selisih kas wajib berketerangan, angka penutupan dibekukan."""
 
@@ -13,12 +16,22 @@ class PosSession(models.Model):
     ub_kas_seharusnya = fields.Monetary(string="Kas Seharusnya (saat tutup)", readonly=True, copy=False)
     ub_selisih_kas = fields.Monetary(string="Selisih Kas (saat tutup)", readonly=True, copy=False)
     ub_koreksi_ids = fields.One2many("ub.koreksi.kas", "session_id", string="Koreksi Kas", readonly=True)
+    # STD 1.1.c SesiKas: status turunan; state bawaan Odoo tetap 'closed' agar alur POS/akuntansi tidak berubah.
+    ub_status_kas = fields.Selection(STATUS_KAS, string="Status Kas", compute="_compute_ub_status_kas", store=True)
     # Kas awal (dan kas masuk/keluar) tercatat sebagai baris kas yang disembunyikan dari Admin oleh aturan rekam
     # account.move (Purchase User / Invoice POS User). Tanpa sudo kas seharusnya kehilangan kas awal sehingga
     # selisih dan jurnal selisih kas ikut salah.
     cash_register_total_entry_encoding = fields.Monetary(compute_sudo=True)
     cash_register_balance_end = fields.Monetary(compute_sudo=True)
     cash_register_difference = fields.Monetary(compute_sudo=True)
+
+    @api.depends("state", "ub_koreksi_ids")
+    def _compute_ub_status_kas(self):
+        for sesi in self:
+            if sesi.state != "closed":
+                sesi.ub_status_kas = "terbuka"
+            else:
+                sesi.ub_status_kas = "dikoreksi" if sesi.ub_koreksi_ids else "ditutup"
 
     def _loader_params_res_partner(self):
         res = super()._loader_params_res_partner()
@@ -95,7 +108,13 @@ class KoreksiKas(models.Model):
             vals["nilai_sebelum"] = sesi.cash_register_balance_end_real + sum(sesi.ub_koreksi_ids.mapped("selisih_koreksi"))
             vals["dibuat_oleh"] = self.env.uid
             vals.pop("waktu", None)
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        for rec in records:
+            rec.session_id.sudo().message_post(body=_(
+                "Sesi dikoreksi oleh %(manajer)s: kas dihitung %(sebelum)s → %(sesudah)s. Alasan: %(alasan)s",
+                manajer=rec.dibuat_oleh.name, sebelum=_rupiah(rec.nilai_sebelum), sesudah=_rupiah(rec.nilai_sesudah),
+                alasan=rec.alasan))
+        return records
 
     def write(self, vals):
         if not self.env.su and set(vals) - {"message_main_attachment_id"}:
@@ -145,6 +164,7 @@ class LaporanKas(models.Model):
     koreksi = fields.Monetary(string="Koreksi Manajer", readonly=True)
     selisih_akhir = fields.Monetary(string="Selisih Setelah Koreksi", readonly=True)
     keterangan = fields.Text(string="Keterangan Selisih", readonly=True)
+    status_kas = fields.Selection(STATUS_KAS, string="Status Kas", readonly=True)
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
@@ -161,7 +181,10 @@ class LaporanKas(models.Model):
                        s.ub_selisih_kas AS selisih_kas,
                        COALESCE(k.koreksi, 0) AS koreksi,
                        COALESCE(s.ub_selisih_kas, 0) + COALESCE(k.koreksi, 0) AS selisih_akhir,
-                       s.closing_notes AS keterangan
+                       s.closing_notes AS keterangan,
+                       -- Status dari keberadaan koreksi, bukan nilainya: koreksi bernilai 0 tetap Dikoreksi.
+                       CASE WHEN s.state = 'closed' AND COALESCE(k.jumlah_koreksi, 0) > 0 THEN 'dikoreksi'
+                            WHEN s.state = 'closed' THEN 'ditutup' ELSE 'terbuka' END AS status_kas
                   FROM pos_session s
                   JOIN pos_config pc ON pc.id = s.config_id
                   JOIN res_company c ON c.id = pc.company_id
@@ -176,7 +199,8 @@ class LaporanKas(models.Model):
                                                 AND imd.res_id = pp.payment_method_id
                                                 AND imd.name IN ('pm_tunai', 'pm_edc', 'pm_qris')
                       GROUP BY pp.session_id) p ON p.session_id = s.id
-             LEFT JOIN (SELECT session_id, SUM(selisih_koreksi) AS koreksi FROM ub_koreksi_kas GROUP BY session_id) k
+             LEFT JOIN (SELECT session_id, SUM(selisih_koreksi) AS koreksi, COUNT(*) AS jumlah_koreksi
+                          FROM ub_koreksi_kas GROUP BY session_id) k
                     ON k.session_id = s.id
             )
         """)
