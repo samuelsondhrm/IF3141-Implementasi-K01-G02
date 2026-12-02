@@ -13,7 +13,7 @@ access_ub_item_pesanan_admin,ub.item.pesanan admin,model_ub_item_pesanan,group_u
 access_ub_mutasi_stok_admin,ub.mutasi.stok admin,model_ub_mutasi_stok,group_ub_admin,1,0,0,0
 access_ub_audit_akses_manajer,ub.audit.akses manajer,model_ub_audit_akses,group_ub_manajer,1,0,0,0
 access_ub_permintaan_anonimisasi_admin,ub.permintaan.anonimisasi admin,model_ub_permintaan_anonimisasi,group_ub_admin,1,1,1,0
-access_ub_riwayat_poin_admin,ub.riwayat.poin admin,model_ub_riwayat_poin,group_ub_admin,1,0,0,0
+access_ub_riwayat_poin_manajer,ub.riwayat.poin manajer,model_ub_riwayat_poin,group_ub_manajer,1,0,0,0
 access_ub_riwayat_poin_owner,ub.riwayat.poin owner,model_ub_riwayat_poin,group_ub_owner,1,0,0,0
 access_ub_tiket_kitchen_admin,ub.tiket.kitchen admin,model_ub_tiket_kitchen,group_ub_admin,1,1,1,0
 access_ub_tiket_kitchen_kitchen,ub.tiket.kitchen kitchen,model_ub_tiket_kitchen,group_ub_kitchen,1,0,0,0

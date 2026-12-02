@@ -5,6 +5,8 @@ from odoo.exceptions import AccessDenied, AccessError
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import TransactionCase
 
+from .common import buka_sesi_kas
+
 
 class TestAkses(TransactionCase):
     """R-01 / FR-14: empat aktor bisnis, Owner baca-saja, tanpa eskalasi hak oleh Manajer."""
@@ -99,6 +101,27 @@ class TestAkses(TransactionCase):
         with self.assertRaises(AccessError):
             self.env["product.product"].with_user(self.rina).browse(
                 self.env.ref("unlimited_billiard.m07").id).write({"list_price": 1})
+
+    def test_laporan_keuangan_hanya_manajer_dan_owner(self):
+        """QR-9 (D18): 100% percobaan Admin & Kitchen membaca laporan penjualan/pembelian/poin ditolak."""
+        for model in ("report.pos.order", "purchase.report", "ub.riwayat.poin"):
+            for user in (self.rina, self.ujang):
+                with self.assertRaises(AccessError, msg="%s %s" % (model, user.login)):
+                    self.env[model].with_user(user).search_read([], limit=1)
+            for user in (self.bayu, self.hendra):
+                self.env[model].with_user(user).search_read([], limit=1)
+
+    def test_rekap_kas_admin_hanya_sesi_sendiri(self):
+        sesi = buka_sesi_kas(self.env(user=self.rina))
+        Rekap = self.env["ub.laporan.kas"]
+        self.assertIn(sesi.id, Rekap.with_user(self.rina).search([]).ids)
+        self.assertEqual(Rekap.with_user(self.rina).search([]).user_id, self.rina)
+        sesi.sudo().user_id = self.env.ref("unlimited_billiard.user_dimas")  # shift Admin lain
+        self.assertNotIn(sesi.id, Rekap.with_user(self.rina).search([]).ids)
+        for user in (self.bayu, self.hendra):
+            self.assertIn(sesi.id, Rekap.with_user(user).search([]).ids, user.login)
+        with self.assertRaises(AccessError):
+            Rekap.with_user(self.ujang).search([])
 
     def test_manajer_kelola_peran_tanpa_eskalasi(self):
         Users = self.env["res.users"].with_user(self.bayu)
