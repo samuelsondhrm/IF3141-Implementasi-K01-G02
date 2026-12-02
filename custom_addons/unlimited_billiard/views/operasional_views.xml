@@ -129,7 +129,8 @@
                     <field name="ub_kas_seharusnya"/>
                     <field name="ub_selisih_kas"/>
                     <field name="closing_notes" readonly="1"/>
-                    <field name="ub_koreksi_ids" readonly="1">
+                    <!-- Koreksi kas hanya untuk Manajer; Admin tetap bisa membuka form untuk menutup sesi. -->
+                    <field name="ub_koreksi_ids" readonly="1" groups="unlimited_billiard.group_ub_manajer">
                         <tree>
                             <field name="currency_id" column_invisible="1"/>
                             <field name="nilai_sebelum"/>
