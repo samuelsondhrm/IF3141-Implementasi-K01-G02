@@ -46,10 +46,38 @@ class TestAnonimisasi(TransactionCase):
         self.assertEqual((req.status, req.diputus_oleh), ("ditolak", self.bayu))
         self.assertEqual(self.dewi.phone, "0899-0000-1112")
 
+    def _tulis_tracking(self):
+        # Tracking chatter baru ditulis saat commit (precommit); jalankan agar terlihat di dalam tes.
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+
+    def test_admin_tidak_dapat_menganonimkan_langsung(self):
+        """M4 FR-12 uji negatif (D15): tanpa persetujuan Manajer identitas tidak berubah."""
+        Partner = self.env["res.partner"].with_user(self.rina)
+        with self.assertRaises(AccessError):
+            Partner.browse(self.dewi.id).write({"ub_is_anonim": True})
+        with self.assertRaises(AccessError):
+            Partner.create({"name": "Anonim", "phone": "0899-0000-3333", "ub_persetujuan_data": True,
+                            "ub_is_anonim": True})
+        self.assertFalse(self.dewi.ub_is_anonim)
+        Partner.browse(self.dewi.id).write({"name": "Dewi Sintetis Putri"})  # koreksi nama biasa tetap boleh
+        Partner.browse(self.dewi.id).copy({"phone": "0899-0000-5555"})  # duplikasi tidak membawa status anonim
+
     def test_disetujui_pii_hilang_transaksi_tetap(self):
-        req = self._minta()
+        lain = self.env["res.partner"].create({"name": "Budi Sintetis", "phone": "0899-0000-4444",
+                                               "ub_persetujuan_data": True})
+        req = self.Permintaan.with_user(self.rina).create({
+            "partner_id": lain.id, "verifikasi_identitas": "Dicocokkan dengan nomor ponsel terdaftar"})
+        self.dewi.with_user(self.rina).write({"name": "Dewi Sintetis Putri"})
+        self._tulis_tracking()
+        req.with_user(self.rina).partner_id = self.dewi  # tracking many2one menyimpan nama sebagai teks
+        self._tulis_tracking()
+        self.assertIn("Dewi", " ".join(req.message_ids.tracking_value_ids.mapped("new_value_char")))
         req.with_user(self.bayu).action_setujui()
+        self._tulis_tracking()
         self.assertEqual(req.status, "disetujui")
+        self.assertNotIn("Dewi", " ".join(str(v) for v in req.message_ids.tracking_value_ids.mapped(
+            lambda t: (t.old_value_char, t.new_value_char))))
         dewi = self.dewi
         self.assertTrue(dewi.ub_is_anonim)
         self.assertNotIn("Dewi", dewi.name)

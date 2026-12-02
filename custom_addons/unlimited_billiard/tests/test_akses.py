@@ -153,6 +153,24 @@ class TestAkses(TransactionCase):
         self.assertTrue(dimas.has_group("unlimited_billiard.group_ub_kitchen"))
         self.assertFalse(dimas.has_group("unlimited_billiard.group_ub_admin"))
 
+    def test_owner_dan_kitchen_tidak_membaca_kontak_pelanggan(self):
+        """FR-14 (D6): nama pelanggan terbaca untuk laporan, ponsel/email/alamat tidak."""
+        andi = self.env.ref("unlimited_billiard.pelanggan_andi")
+        for user in (self.hendra, self.ujang):
+            Partner = self.env["res.partner"].with_user(user)
+            self.assertEqual(Partner.search_read([("id", "=", andi.id)], ["name"])[0]["name"], andi.name)
+            self.assertNotIn("phone", Partner.check_field_access_rights("read", None))  # read() tanpa daftar kolom
+            for kolom in ("phone", "mobile", "email", "street"):
+                with self.assertRaises(AccessError, msg="%s %s" % (user.login, kolom)):
+                    Partner.search_read([("id", "=", andi.id)], ["name", kolom])
+        with self.assertRaises(AccessError):  # Owner boleh ekspor laporan, tetapi tidak kontak pelanggan
+            self.env["res.partner"].with_user(self.hendra).browse(andi.id).export_data(["name", "phone"])
+        with self.assertRaises(AccessError):
+            self.env["ub.keanggotaan"].with_user(self.hendra).search([]).export_data(["partner_id/phone"])
+        for user in (self.rina, self.bayu):
+            self.assertEqual(self.env["res.partner"].with_user(user).browse(andi.id).read(["phone"])[0]["phone"],
+                             andi.phone)
+
     def test_manajer_kelola_peran_tanpa_eskalasi(self):
         Users = self.env["res.users"].with_user(self.bayu)
         dimas = Users.browse(self.env.ref("unlimited_billiard.user_dimas").id)
