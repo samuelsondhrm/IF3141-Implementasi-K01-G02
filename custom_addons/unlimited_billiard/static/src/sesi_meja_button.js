@@ -97,6 +97,11 @@ export class SesiMejaButton extends Component {
             jenis_tarif: jenis,
             durasi_dipesan: durasi,
         });
+        // Sesi yatim (pesanan lama ditinggalkan tanpa butir) diikutkan server ke pesanan ini; pulihkan pelanggannya.
+        const partner = !this.order.get_partner() && this.pos.db.get_partner_by_id(this.state.sesi.partner_id);
+        if (partner) {
+            this.order.set_partner(partner);
+        }
         this.pos.ubSesiMeja = { ...this.pos.ubSesiMeja, [this.order.tableId]: this.state.sesi };
     }
 
