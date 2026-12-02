@@ -76,21 +76,35 @@ class PosOrder(models.Model):
         return super()._process_saved_order(draft)
 
     def _ub_validasi_baris(self):
-        """FR-01/FR-13: menu harus tersedia, harga dari master; ubah harga/diskon hanya Manajer."""
+        """FR-01/FR-13: menu harus tersedia, harga dari master. Harga/diskon di luar aturan hanya oleh Manajer
+        dengan alasan, dan tercatat sekali di ub.audit.harga (UC-11 langkah 13)."""
         manajer = self.env.user.has_group(MANAJER) or self.env.user.has_group("point_of_sale.group_pos_manager")
         sewa = self.env.ref("unlimited_billiard.sewa_meja")
+        pricelist = self.pricelist_id or self.config_id.pricelist_id
+        Audit = self.env["ub.audit.harga"].sudo()
         for line in self.lines:
             if line.refunded_orderline_id or getattr(line, "is_reward_line", False) or line.product_id == sewa:
                 continue
             if not line.product_id.available_in_pos or not line.product_id.sale_ok:
                 raise UserError(_("Menu %s tidak tersedia untuk dijual.", line.product_id.display_name))
-            if manajer:
+            harga = pricelist._get_product_price(line.product_id, line.qty or 1.0)
+            if not float_compare(line.price_unit, harga, precision_rounding=self.currency_id.rounding) \
+                    and float_is_zero(line.discount, precision_digits=2):
                 continue
-            harga = (self.pricelist_id or self.config_id.pricelist_id)._get_product_price(line.product_id, line.qty or 1.0)
-            if float_compare(line.price_unit, harga, precision_rounding=self.currency_id.rounding) \
-                    or not float_is_zero(line.discount, precision_digits=2):
+            kunci = {"order_id": self.id, "line_uuid": line.uuid, "harga_baru": line.price_unit,
+                     "diskon": line.discount, "alasan": line.ub_alasan_harga}
+            # Simpan/sinkron/bayar memanggil ulang validasi; baris yang sudah disetujui Manajer tidak dicatat ulang
+            # (juga saat pembayaran diterima Admin).
+            if line.ub_alasan_harga and Audit.search_count([(k, "=", v) for k, v in kunci.items()]):
+                continue
+            if not manajer:
                 raise UserError(_("Harga/diskon %s berbeda dari master harga. Perubahan harga hanya oleh Manajer.",
                                   line.product_id.display_name))
+            if not (line.ub_alasan_harga or "").strip():
+                raise UserError(_("Isi alasan perubahan harga %s lewat tombol Alasan Harga.",
+                                  line.product_id.display_name))
+            Audit.create(dict(kunci, jenis="transaksi", aktor_id=self.env.uid, pricelist_id=pricelist.id,
+                              pos_reference=self.pos_reference, produk_id=line.product_id.id, harga_master=harga))
 
     def _ub_cek_lunas(self):
         """R-12: pembayaran kurang ditolak (bawaan Odoo hanya mencatat log lalu tetap membuat picking)."""
@@ -143,6 +157,7 @@ class PosOrderLine(models.Model):
     _inherit = "pos.order.line"
 
     ub_sesi_meja_id = fields.Many2one("ub.sesi.meja", string="Sesi Meja", index=True, ondelete="restrict")
+    ub_alasan_harga = fields.Char("Alasan Ubah Harga")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -161,6 +176,7 @@ class PosOrderLine(models.Model):
     def _export_for_ui(self, orderline):
         res = super()._export_for_ui(orderline)
         res["ub_sesi_meja_id"] = orderline.ub_sesi_meja_id.id
+        res["ub_alasan_harga"] = orderline.ub_alasan_harga or ""
         return res
 
 

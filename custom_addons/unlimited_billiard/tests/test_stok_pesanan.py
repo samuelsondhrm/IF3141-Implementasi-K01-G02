@@ -133,6 +133,7 @@ class TestStokPesanan(TransactionCase):
         with self.assertRaises(UserError):
             self._simpan([(self.kopi_susu, 1, {"price_unit": 1000})], uid="uji-harga-01")
         bayu = self.env.ref("unlimited_billiard.user_bayu")
-        data = data_pesanan(self.env(user=bayu), [(self.kopi_susu, 1, {"price_unit": 15000})], uid="uji-harga-02",
+        data = data_pesanan(self.env(user=bayu), [(self.kopi_susu, 1, {"price_unit": 15000, "ub_alasan_harga": "Uji harga"})],
+                            uid="uji-harga-02",
                             bayar=False)
         self.assertTrue(kirim_pesanan(self.env(user=bayu), data, draft=True), "Manajer boleh mengubah harga")

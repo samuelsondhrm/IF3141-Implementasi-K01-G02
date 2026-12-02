@@ -143,14 +143,17 @@ patch(HWPrinter.prototype, {
 });
 
 // R-08: baris Sewa Meja membawa id sesinya supaya server dapat menolak tagihan ganda/tanpa sesi.
+// G3: alasan perubahan harga Manajer ikut terkirim (tidak dicetak di setruk).
 patch(Orderline.prototype, {
     init_from_JSON(json) {
         super.init_from_JSON(...arguments);
         this.ub_sesi_meja_id = json.ub_sesi_meja_id || false;
+        this.ub_alasan_harga = json.ub_alasan_harga || "";
     },
     export_as_JSON() {
         const json = super.export_as_JSON(...arguments);
         json.ub_sesi_meja_id = this.ub_sesi_meja_id || false;
+        json.ub_alasan_harga = this.ub_alasan_harga || "";
         return json;
     },
     can_be_merged_with(orderline) {

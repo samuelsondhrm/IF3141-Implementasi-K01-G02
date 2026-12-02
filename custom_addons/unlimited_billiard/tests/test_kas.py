@@ -87,7 +87,8 @@ class TestKas(TransactionCase):
         639.000, selisih −1.000. Keterangan kosong ditolak dengan pesan jelas; Admin tetap bisa membuka form sesi."""
         sesi = buka_sesi_kas(self.env_admin, kas_awal=500000)
         env_bayu = self.env(user=self.bayu)  # Manajer boleh menetapkan harga, cukup satu pesanan 561.000
-        data = data_pesanan(env_bayu, [(self.es_teh, 1, {"price_unit": 561000})], uid="uji-kas-hari-h", sesi=sesi,
+        data = data_pesanan(env_bayu, [(self.es_teh, 1, {"price_unit": 561000, "ub_alasan_harga": "Fixture Hari H"})],
+                            uid="uji-kas-hari-h", sesi=sesi,
                             bayar=[(self.tunai, 139000), (self.env.ref("unlimited_billiard.pm_edc"), 47000),
                                    (self.qris, 375000)])
         self.assertEqual(kirim_pesanan(env_bayu, data, False).state, "paid")
