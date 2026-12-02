@@ -36,29 +36,46 @@
             <value eval="{'active': False}"/>
         </function>
 
-        <!-- Pricelist (Bagian 8). Reguler menjadi default (sequence 1). -->
+        <!-- Pricelist (Bagian 8). Reguler menjadi default (sequence 1). Jam berlaku = Aturan Sewa Meja (UC-04),
+             diubah Manajer setelah instalasi; noupdate agar upgrade tidak menimpanya. -->
         <record id="pricelist_reguler" model="product.pricelist">
             <field name="name">Reguler</field>
             <field name="currency_id" ref="base.IDR"/>
             <field name="sequence">1</field>
+            <field name="ub_aturan_sewa" eval="True"/>
+            <field name="ub_khusus_member" eval="False"/>
+            <field name="ub_jam_mulai" eval="0"/>
+            <field name="ub_jam_selesai" eval="0"/>
             <field name="item_ids" eval="[(0, 0, {'applied_on': '1_product', 'product_tmpl_id': ref('sewa_meja_product_template'), 'compute_price': 'fixed', 'fixed_price': 37000})]"/>
         </record>
         <record id="pricelist_early_time" model="product.pricelist">
             <field name="name">Early Time</field>
             <field name="currency_id" ref="base.IDR"/>
             <field name="sequence">2</field>
+            <field name="ub_aturan_sewa" eval="True"/>
+            <field name="ub_khusus_member" eval="False"/>
+            <field name="ub_jam_mulai" eval="10.5"/>
+            <field name="ub_jam_selesai" eval="14.5"/>
             <field name="item_ids" eval="[(0, 0, {'applied_on': '1_product', 'product_tmpl_id': ref('sewa_meja_product_template'), 'compute_price': 'fixed', 'fixed_price': 22000})]"/>
         </record>
         <record id="pricelist_member" model="product.pricelist">
             <field name="name">Member</field>
             <field name="currency_id" ref="base.IDR"/>
             <field name="sequence">3</field>
+            <field name="ub_aturan_sewa" eval="True"/>
+            <field name="ub_khusus_member" eval="True"/>
+            <field name="ub_jam_mulai" eval="0"/>
+            <field name="ub_jam_selesai" eval="19"/>
             <field name="item_ids" eval="[(0, 0, {'applied_on': '1_product', 'product_tmpl_id': ref('sewa_meja_product_template'), 'compute_price': 'fixed', 'fixed_price': 0})]"/>
         </record>
         <record id="pricelist_member_malam" model="product.pricelist">
             <field name="name">Member Malam</field>
             <field name="currency_id" ref="base.IDR"/>
             <field name="sequence">4</field>
+            <field name="ub_aturan_sewa" eval="True"/>
+            <field name="ub_khusus_member" eval="True"/>
+            <field name="ub_jam_mulai" eval="19"/>
+            <field name="ub_jam_selesai" eval="24"/>
             <field name="item_ids" eval="[(0, 0, {'applied_on': '1_product', 'product_tmpl_id': ref('sewa_meja_product_template'), 'compute_price': 'percentage', 'percent_price': 20})]"/>
         </record>
 

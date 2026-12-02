@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- L-06/P-06 Aturan Harga (UC-04, FR-13): jam berlaku dan cakupan member, hanya Manajer Operasional. -->
+    <record id="product_pricelist_view_ub_aturan_sewa" model="ir.ui.view">
+        <field name="name">product.pricelist.form.ub.aturan.sewa</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='pricelist_settings']" position="after">
+                <group name="ub_aturan_sewa" string="Aturan Sewa Meja" groups="unlimited_billiard.group_ub_manajer">
+                    <field name="ub_aturan_sewa"/>
+                    <field name="ub_khusus_member" invisible="not ub_aturan_sewa"/>
+                    <field name="ub_jam_mulai" widget="float_time" invisible="not ub_aturan_sewa"/>
+                    <field name="ub_jam_selesai" widget="float_time" invisible="not ub_aturan_sewa"/>
+                    <div colspan="2" class="text-muted" invisible="not ub_aturan_sewa">
+                        Jam 00:00–00:00 = tarif dasar sepanjang hari. Perubahan jam berlaku untuk sesi yang ditutup
+                        setelah disimpan; perubahan nilai terjadwal memakai Start Date pada baris tarif.
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- P-30 Audit Harga (D-24, FR-13): perubahan aturan harga dan harga/diskon di luar aturan. -->
+    <record id="ub_audit_harga_view_tree" model="ir.ui.view">
+        <field name="name">ub.audit.harga.tree</field>
+        <field name="model">ub.audit.harga</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="waktu"/>
+                <field name="jenis"/>
+                <field name="aktor_id"/>
+                <field name="pricelist_id" optional="show"/>
+                <field name="pos_reference" optional="show"/>
+                <field name="produk_id" optional="show"/>
+                <field name="harga_master" optional="show"/>
+                <field name="harga_baru" optional="show"/>
+                <field name="diskon" optional="show"/>
+                <field name="alasan"/>
+                <field name="sebelum" optional="hide"/>
+                <field name="sesudah" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ub_audit_harga_view_form" model="ir.ui.view">
+        <field name="name">ub.audit.harga.form</field>
+        <field name="model">ub.audit.harga</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="jenis"/>
+                            <field name="aktor_id"/>
+                            <field name="waktu"/>
+                            <field name="pricelist_id"/>
+                        </group>
+                        <group invisible="jenis != 'transaksi'">
+                            <field name="order_id"/>
+                            <field name="pos_reference"/>
+                            <field name="produk_id"/>
+                            <field name="harga_master"/>
+                            <field name="harga_baru"/>
+                            <field name="diskon"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="alasan" invisible="jenis != 'transaksi'"/>
+                        <field name="sebelum" invisible="jenis != 'aturan'"/>
+                        <field name="sesudah" invisible="jenis != 'aturan'"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ub_audit_harga_view_search" model="ir.ui.view">
+        <field name="name">ub.audit.harga.search</field>
+        <field name="model">ub.audit.harga</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="aktor_id"/>
+                <field name="pos_reference"/>
+                <field name="pricelist_id"/>
+                <filter name="filter_aturan" string="Perubahan Aturan Harga" domain="[('jenis', '=', 'aturan')]"/>
+                <filter name="filter_transaksi" string="Harga/Diskon di Luar Aturan" domain="[('jenis', '=', 'transaksi')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_aktor" string="Aktor" context="{'group_by': 'aktor_id'}"/>
+                    <filter name="group_tanggal" string="Tanggal" context="{'group_by': 'waktu:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ub_audit_harga_action" model="ir.actions.act_window">
+        <field name="name">Audit Harga</field>
+        <field name="res_model">ub.audit.harga</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_ub_audit_harga" name="Audit Harga" parent="menu_ub_operasional" sequence="60"
+              action="ub_audit_harga_action" groups="unlimited_billiard.group_ub_manajer"/>
+</odoo>

@@ -5,6 +5,8 @@ from . import pos_order
 from . import loyalty
 from . import res_partner
 from . import anonimisasi
+from . import audit_harga
+from . import aturan_harga
 from . import serah_terima
 from . import sesi_meja
 from . import stock_opname

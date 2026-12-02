@@ -28,3 +28,4 @@ access_ub_report_pos_order_owner,report.pos.order owner,point_of_sale.model_repo
 access_ub_purchase_report_owner,purchase.report owner,purchase.model_purchase_report,group_ub_owner,1,0,0,0
 access_ub_loyalty_card_owner,loyalty.card owner,loyalty.model_loyalty_card,group_ub_owner,1,0,0,0
 access_ub_loyalty_program_owner,loyalty.program owner,loyalty.model_loyalty_program,group_ub_owner,1,0,0,0
+access_ub_audit_harga_manajer,ub.audit.harga manajer,model_ub_audit_harga,group_ub_manajer,1,0,0,0

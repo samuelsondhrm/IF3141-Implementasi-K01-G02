@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 
 import pytz
 
@@ -16,9 +16,7 @@ STATUS = [("berjalan", "Berjalan"), ("melewati_batas", "Melewati Batas"), ("sele
 JENIS_TARIF = [("open_table", "Open Table"), ("durasi_tetap", "Durasi Tetap")]
 
 TZ = pytz.timezone("Asia/Jakarta")
-# Batas jam tarif (IW-12, FR-13): Early Time 10.30–14.30 untuk non-member; member gratis sampai 19.00.
-EARLY_MULAI, EARLY_SELESAI, MEMBER_MALAM = time(10, 30), time(14, 30), time(19, 0)
-BATAS_TARIF = (time(0, 0), EARLY_MULAI, EARLY_SELESAI, MEMBER_MALAM)
+# Batas jam tarif (FR-13, UC-04) dibaca dari pricelist ber-Aturan Sewa Meja (models/aturan_harga.py).
 # Field yang boleh diubah Admin selama sesi berjalan (transfer meja, kaitkan pelanggan/pesanan).
 FIELD_ADMIN_BERJALAN = {"meja_id", "partner_id", "pos_reference", "pos_order_id"}
 
@@ -80,6 +78,7 @@ class SesiMeja(models.Model):
     @api.depends("jam_mulai", "jam_selesai", "jenis_tarif", "durasi_dipesan", "is_member", "segmen_ids.biaya")
     def _compute_biaya(self):
         sewa = self.env.ref("unlimited_billiard.sewa_meja")
+        aturan = self.env["product.pricelist"]._ub_aturan_aktif()
         for rec in self:
             mulai = _menit(rec.jam_mulai)
             selesai = _menit(rec.jam_selesai or fields.Datetime.now())
@@ -89,8 +88,8 @@ class SesiMeja(models.Model):
                 rec.pricelist_id = rec.segmen_ids.sorted("mulai")[:1].pricelist_id
                 rec.biaya_sewa = round(sum(rec.segmen_ids.mapped("biaya")))
                 continue
-            rec.pricelist_id = rec._pricelist_pada(mulai)
-            rec.biaya_sewa = round(sum(s["biaya"] for s in rec._segmen(mulai, rec._akhir_tagih(mulai), sewa)))
+            rec.pricelist_id = rec._pricelist_pada(mulai, aturan)
+            rec.biaya_sewa = round(sum(s["biaya"] for s in rec._segmen(mulai, rec._akhir_tagih(mulai), sewa, aturan)))
 
     def _akhir_tagih(self, mulai):
         menit_ditagih = self.durasi_menit
@@ -103,22 +102,21 @@ class SesiMeja(models.Model):
         for rec in self:
             rec.belum_ditagih = rec.status == "selesai" and not rec.sudo().pos_line_ids
 
-    def _pricelist_pada(self, waktu_utc):
-        jam = pytz.utc.localize(waktu_utc).astimezone(TZ).time()
-        if self.is_member:
-            return self.env.ref("unlimited_billiard.pricelist_member_malam" if jam >= MEMBER_MALAM
-                                else "unlimited_billiard.pricelist_member")
-        if EARLY_MULAI <= jam < EARLY_SELESAI:
-            return self.env.ref("unlimited_billiard.pricelist_early_time")
-        return self.env.ref("unlimited_billiard.pricelist_reguler")
+    def _pricelist_pada(self, waktu_utc, aturan):
+        jam = pytz.utc.localize(waktu_utc).astimezone(TZ)
+        return aturan._ub_pricelist_pada(jam.hour * 60 + jam.minute, self.is_member)
 
-    def _segmen(self, mulai, selesai, sewa):
+    def _segmen(self, mulai, selesai, sewa, aturan=None):
         """Pecah [mulai, selesai) per batas tarif WIB: menit segmen × tarif per jam ÷ 60 (D-02)."""
+        if aturan is None:
+            aturan = self.env["product.pricelist"]._ub_aturan_aktif()
+        batas_jam = aturan._ub_batas_jam()
         hasil, t = [], mulai
         while t < selesai:
-            batas = min(selesai, _batas_berikut(t))
-            pricelist = self._pricelist_pada(t)
-            tarif = pricelist._get_product_price(sewa, 1.0)
+            batas = min(selesai, _batas_berikut(t, batas_jam))
+            pricelist = self._pricelist_pada(t, aturan)
+            # date=t: tarif terjadwal (date_start item = berlaku_sejak D-15) dihormati per segmen.
+            tarif = pricelist._get_product_price(sewa, 1.0, date=t)
             menit = (batas - t).total_seconds() / 60
             hasil.append({"mulai": t, "selesai": batas, "menit": menit, "pricelist_id": pricelist.id,
                           "tarif_per_jam": tarif, "biaya": menit * tarif / 60})
@@ -317,12 +315,13 @@ def _menit(dt):
     return dt.replace(second=0, microsecond=0)
 
 
-def _batas_berikut(waktu_utc):
-    """Batas tarif lokal berikutnya (00.00, 10.30, 14.30, 19.00) setelah waktu_utc, dalam UTC naif."""
+def _batas_berikut(waktu_utc, batas_jam):
+    """Batas tarif lokal berikutnya (jam dari _ub_batas_jam, mis. 00.00, 10.30, 14.30, 19.00) setelah waktu_utc,
+    dalam UTC naif."""
     lokal = pytz.utc.localize(waktu_utc).astimezone(TZ)
     for hari in (0, 1):
         tanggal = lokal.date() + timedelta(days=hari)
-        for jam in BATAS_TARIF:
+        for jam in batas_jam:
             kandidat = TZ.localize(datetime.combine(tanggal, jam))
             if kandidat > lokal:
                 return kandidat.astimezone(pytz.utc).replace(tzinfo=None)
