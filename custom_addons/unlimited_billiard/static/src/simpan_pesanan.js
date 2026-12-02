@@ -19,7 +19,8 @@ patch(PosStore.prototype, {
         if (!order || order.finalized) {
             return true;
         }
-        if (!order.get_orderlines().length) {
+        // Pesanan yang pernah tersimpan boleh disimpan kosong: semua butirnya dibatalkan (bahan kembali, tiket batal).
+        if (!order.get_orderlines().length && !order.server_id) {
             this.popup.add(ErrorPopup, { title: _t("Pesanan kosong"), body: _t("Tambahkan menu terlebih dahulu.") });
             return false;
         }
