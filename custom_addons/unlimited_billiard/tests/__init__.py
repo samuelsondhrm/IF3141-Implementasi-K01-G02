@@ -1,5 +1,6 @@
 from . import test_akses
 from . import test_anonimisasi
+from . import test_aturan_harga
 from . import test_kas
 from . import test_keanggotaan
 from . import test_kitchen_ticket
