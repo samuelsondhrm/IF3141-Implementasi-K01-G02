@@ -1,7 +1,7 @@
 {
     "name": "Unlimited Billiard & Cafe",
     "summary": "Peran bisnis, stok per butir POS, tiket Kitchen, penerimaan berfaktur, sesi meja, stock opname, keanggotaan, kas per shift",
-    "version": "17.0.2.0.0",
+    "version": "17.0.3.0.0",
     "license": "LGPL-3",
     "author": "IF3141 K01-G02",
     "category": "Point of Sale",
