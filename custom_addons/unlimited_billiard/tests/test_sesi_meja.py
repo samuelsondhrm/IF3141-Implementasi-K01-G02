@@ -4,6 +4,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
+from freezegun import freeze_time
 
 from .common import buat_pesanan_pos, data_pesanan, kirim_pesanan
 
@@ -211,3 +212,26 @@ class TestSesiMeja(TransactionCase):
     def test_satu_sesi_aktif_per_meja_dijaga_index(self):
         self.env.cr.execute("SELECT 1 FROM pg_indexes WHERE indexname = 'ub_sesi_meja_aktif_unik'")
         self.assertTrue(self.env.cr.fetchone())
+
+    # --- G6 (UC-09 langkah 8): rincian periode tarif sebelum konfirmasi tutup sesi ------------------------------
+
+    def test_rincian_segmen_sesi_selesai(self):
+        rec = self._sesi(wib(13, 30), wib(15, 30)).with_context(tz="Asia/Jakarta")
+        rincian = rec._pos_data()["rincian"]
+        self.assertEqual([(r["mulai"], r["selesai"], r["tarif"], r["menit"], r["biaya"]) for r in rincian],
+                         [("13:30", "14:30", "Early Time", 60, 22000), ("14:30", "15:30", "Reguler", 60, 37000)])
+        self.assertEqual(sum(r["biaya"] for r in rincian), rec.biaya_sewa)
+
+    def test_rincian_segmen_sesi_berjalan(self):
+        with freeze_time(wib(15, 30)):
+            rec = self.Sesi.create({"meja_id": self.meja.id, "jam_mulai": wib(13, 30), "partner_id": self.rizky.id})
+            data = rec._pos_data()
+        self.assertEqual(data["status"], "berjalan")
+        self.assertEqual(len(data["rincian"]), 2)
+        self.assertEqual(sum(r["biaya"] for r in data["rincian"]), data["biaya_sewa"])
+        self.assertEqual(data["biaya_sewa"], 59000)
+
+    def test_rincian_durasi_tetap(self):
+        rec = self._sesi(wib(15), wib(16), jenis_tarif="durasi_tetap", durasi_dipesan=2)
+        data = rec._pos_data()
+        self.assertEqual((data["durasi_menit"], data["menit_ditagih"]), (60, 120))

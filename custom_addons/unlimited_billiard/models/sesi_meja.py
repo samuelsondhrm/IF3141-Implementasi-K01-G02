@@ -204,13 +204,34 @@ class SesiMeja(models.Model):
         return _("%(meja)s · %(mulai)s–%(selesai)s (%(menit)s menit) · %(rincian)s", meja=self.meja_id.name,
                  mulai=jam(self.jam_mulai), selesai=jam(self.jam_selesai), menit=self.durasi_menit, rincian=rincian)
 
+    def _ub_rincian(self):
+        """UC-09 langkah 8: rincian per periode tarif. Sesi selesai memakai snapshot segmen; sesi berjalan
+        dihitung sampai menit ini."""
+        self.ensure_one()
+
+        def jam(dt):
+            return fields.Datetime.context_timestamp(self, dt).strftime("%H:%M")
+
+        if self.segmen_ids:
+            segmen = [{"mulai": s.mulai, "selesai": s.selesai, "menit": s.menit, "pricelist": s.pricelist_id,
+                       "tarif_per_jam": s.tarif_per_jam, "biaya": s.biaya} for s in self.segmen_ids.sorted("mulai")]
+        else:
+            mulai = _menit(self.jam_mulai)
+            segmen = [dict(s, pricelist=self.env["product.pricelist"].sudo().browse(s["pricelist_id"])) for s in
+                      self._segmen(mulai, self._akhir_tagih(mulai), self.env.ref("unlimited_billiard.sewa_meja"))]
+        return [{"mulai": jam(s["mulai"]), "selesai": jam(s["selesai"]), "menit": round(s["menit"]),
+                 "tarif": s["pricelist"].name, "tarif_per_jam": s["tarif_per_jam"], "biaya": round(s["biaya"])}
+                for s in segmen]
+
     def _pos_data(self):
         self.ensure_one()
+        rincian = self._ub_rincian()
         data = {
             "id": self.id, "status": self.status, "jenis_tarif": self.jenis_tarif,
             "jam_mulai": fields.Datetime.to_string(self.jam_mulai), "durasi_menit": self.durasi_menit,
             "biaya_sewa": self.biaya_sewa, "tarif": self.pricelist_id.name, "is_member": self.is_member,
             "belum_ditagih": self.belum_ditagih, "partner_id": self.partner_id.id,
+            "rincian": rincian, "menit_ditagih": sum(r["menit"] for r in rincian),
         }
         if self.status == "selesai":
             data.update(product_id=self.env.ref("unlimited_billiard.sewa_meja").id, keterangan=self._keterangan())
