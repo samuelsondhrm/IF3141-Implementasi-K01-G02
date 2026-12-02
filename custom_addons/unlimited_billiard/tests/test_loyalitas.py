@@ -50,7 +50,7 @@ class TestLoyalitas(TransactionCase):
         self.assertEqual(self.kartu_rizky.points, 18)
         self._konfirmasi(order, self.kartu_rizky, 13.6)  # retry
         self.assertEqual(self.kartu_rizky.points, 18)
-        riwayat = self.env["ub.riwayat.poin"].search([("order_id", "=", order.id)])
+        riwayat = self.env["ub.riwayat.poin"].sudo().search([("order_id", "=", order.id)])
         self.assertEqual((riwayat.jenis, riwayat.poin, riwayat.saldo_setelah), ("dapat", 13, 18))
 
     def _tukar(self, saldo, uid):
@@ -70,7 +70,7 @@ class TestLoyalitas(TransactionCase):
         self.assertEqual(self.kartu_rizky.points, 0)
         self._tukar(75, "uji-loy-75")
         self.assertEqual(self.kartu_rizky.points, 25)
-        self.assertTrue(self.env["ub.riwayat.poin"].search([("jenis", "=", "tukar"), ("poin", "=", -50)]))
+        self.assertTrue(self.env["ub.riwayat.poin"].sudo().search([("jenis", "=", "tukar"), ("poin", "=", -50)]))
 
     def test_tukar_49_poin_ditolak(self):
         self.kartu_rizky.sudo().points = 49

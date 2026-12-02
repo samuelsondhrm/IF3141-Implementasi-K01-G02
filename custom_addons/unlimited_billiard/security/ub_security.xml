@@ -39,4 +39,28 @@
                                          (4, ref('base.group_erp_manager')), (4, ref('base.group_allow_export'))]"/>
         <field name="comment">Akses operasional penuh: persetujuan PO, validasi opname, koreksi, keputusan anonimisasi, master data, hak akses bisnis.</field>
     </record>
+
+    <!-- QR-9 / FR-11 (D18): laporan penjualan & pembelian bawaan hanya untuk Manajer (grup manager Odoo);
+         Owner lewat ir.model.access.csv. Bawaan Odoo memberikannya ke POS/Purchase User yang dimiliki Admin. -->
+    <record id="point_of_sale.access_report_pos_order" model="ir.model.access">
+        <field name="group_id" ref="point_of_sale.group_pos_manager"/>
+    </record>
+    <record id="purchase.access_report_purchase_order_user" model="ir.model.access">
+        <field name="group_id" ref="purchase.group_purchase_manager"/>
+    </record>
+
+    <!-- QR-9 / DFD 4.3: Admin hanya membaca rekap kas sesinya sendiri; Manajer (juga anggota Admin) dan Owner semua shift.
+         Aturan grup digabung OR, jadi Manajer perlu aturan pelebar sendiri. -->
+    <record id="rule_ub_laporan_kas_admin" model="ir.rule">
+        <field name="name">Rekap kas: Admin hanya sesi sendiri</field>
+        <field name="model_id" ref="model_ub_laporan_kas"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_ub_admin'))]"/>
+    </record>
+    <record id="rule_ub_laporan_kas_semua" model="ir.rule">
+        <field name="name">Rekap kas: Manajer dan Owner semua shift</field>
+        <field name="model_id" ref="model_ub_laporan_kas"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_ub_manajer')), (4, ref('group_ub_owner'))]"/>
+    </record>
 </odoo>
