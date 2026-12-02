@@ -8,7 +8,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import TransactionCase
 
-from .common import buat_pesanan_pos, stok
+from .common import buat_pesanan_pos, data_pesanan, stok
 
 
 def jpeg_b64(warna="white"):
@@ -73,6 +73,27 @@ class TestTiketKitchen(TransactionCase):
         self.assertNotEqual(batal, awal)
         self.assertEqual(batal.line_ids.jenis, "batal")
         self.assertEqual(batal.status_olah, "tidak_perlu")
+
+    def test_batal_satu_satunya_butir_terkirim(self):
+        """D14: Es Jeruk saja → Simpan + Order → baris dihapus → Simpan/Order: pesanan kosong tersimpan,
+        bahan kembali, dan Kitchen menerima tiket batal."""
+        env_rina = self.env(user=self.rina)
+        awal = stok(self.jeruk)
+        data = data_pesanan(env_rina, [(self.es_jeruk, 1)], uid="uji-batal-tunggal", bayar=False)
+        order = env_rina["pos.order"].browse(env_rina["pos.order"].ub_simpan_pesanan(data)["id"])
+        tiket = self._kirim(order)
+        tiket.sudo()._simpan_gambar(jpeg_b64())
+        dibatalkan = perubahan(order, "batal")
+        self.assertLess(stok(self.jeruk), awal)
+        data.update(lines=[], amount_total=0)
+        hasil = env_rina["pos.order"].ub_simpan_pesanan(data)
+        self.assertEqual(hasil["mutasi"][-1]["jenis"], "kembali")
+        self.assertFalse(order.lines)
+        self.assertEqual(stok(self.jeruk), awal, "bahan butir yang belum diolah kembali")
+        batal = self.Tiket.browse(self.Tiket.pos_buat_tiket(order.pos_reference, self.printer.id, dibatalkan,
+                                                            "Meja 03")["id"])
+        self.assertEqual((batal.pos_order_id, batal.line_ids.jenis, batal.status_olah),
+                         (order, "batal", "tidak_perlu"))
 
     def test_kitchen_konfirmasi_olah_terpisah_dari_kirim(self):
         order = self._pesanan()
