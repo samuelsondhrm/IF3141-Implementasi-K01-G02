@@ -1,3 +1,5 @@
+from lxml import etree
+
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase
 
@@ -41,10 +43,12 @@ class TestKas(TransactionCase):
 
     def test_selisih_wajib_keterangan_lalu_terkunci_dan_dikoreksi(self):
         sesi, order = self._sesi_dengan_transaksi()
-        # Odoo 17: kas seharusnya = saldo dihitung sesi sebelumnya + transaksi tunai sesi ini.
+        # Kas seharusnya = kas awal 100.000 + tunai (10.000 + 16.000 dari pesanan lunas tunai).
         seharusnya = sesi.cash_register_balance_end
-        with self.assertRaises(UserError):
-            self._tutup(sesi, seharusnya - 1000, "")
+        self.assertEqual(seharusnya, 126000)
+        self.assertFalse(self._tutup(sesi, seharusnya - 1000, "")["successful"])
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            sesi.action_pos_session_closing_control()  # jalur tutup dari backend juga ditolak
         self.assertNotEqual(sesi.state, "closed")
         self._tutup(sesi, seharusnya - 1000, "Uang kembalian Rp1.000 terselip")
         self.assertEqual(sesi.state, "closed")
@@ -77,6 +81,43 @@ class TestKas(TransactionCase):
         self.assertEqual(rekap.keterangan, "Uang kembalian Rp1.000 terselip")
         self.assertTrue(rekap.export_data(["sesi", "user_id", "tunai", "edc", "qris", "total", "selisih_akhir",
                                            "keterangan"])["datas"])
+
+    def test_hari_h_kas_awal_masuk_kas_seharusnya(self):
+        """FR-10 Hari H: kas awal 500.000 + tunai 139.000 (EDC/QRIS bukan tunai), dihitung 638.000 → seharusnya
+        639.000, selisih −1.000. Keterangan kosong ditolak dengan pesan jelas; Admin tetap bisa membuka form sesi."""
+        sesi = buka_sesi_kas(self.env_admin, kas_awal=500000)
+        env_bayu = self.env(user=self.bayu)  # Manajer boleh menetapkan harga, cukup satu pesanan 561.000
+        data = data_pesanan(env_bayu, [(self.es_teh, 1, {"price_unit": 561000})], uid="uji-kas-hari-h", sesi=sesi,
+                            bayar=[(self.tunai, 139000), (self.env.ref("unlimited_billiard.pm_edc"), 47000),
+                                   (self.qris, 375000)])
+        self.assertEqual(kirim_pesanan(env_bayu, data, False).state, "paid")
+        self.env.invalidate_all()  # kas seharusnya dihitung ulang seperti pada request baru
+        self.assertEqual((sesi.cash_register_balance_end, sesi.cash_register_difference), (639000, -639000))
+
+        sesi.post_closing_cash_details(638000)
+        sesi.update_closing_control_state_session("")
+        hasil = sesi.close_session_from_ui()
+        self.assertFalse(hasil["successful"])
+        self.assertFalse(hasil["redirect"], "popup tutup kasir tetap terbuka untuk mengisi keterangan")
+        self.assertIn("Rp -1.000", hasil["message"])
+        self.assertEqual(sesi.state, "closing_control")
+
+        # D10: setelah penolakan Admin membuka form sesi dari daftar/dashboard (web client membaca field view).
+        Sesi = self.env["pos.session"].with_user(self.rina)
+        arch = etree.fromstring(Sesi.get_views([(False, "form")])["views"]["form"]["arch"])
+        nama_field = set(arch.xpath("//field[not(ancestor::field)]/@name"))
+        self.assertNotIn("ub_koreksi_ids", nama_field, "koreksi kas hanya untuk Manajer")
+        Sesi.browse(sesi.id).web_read({nama: {} for nama in nama_field})
+
+        self.assertTrue(self._tutup(sesi, 638000, "kurang uang receh")["successful"])
+        self.assertEqual(sesi.state, "closed")
+        self.assertEqual((sesi.ub_kas_seharusnya, sesi.ub_selisih_kas), (639000, -1000))
+        selisih_jurnal = sesi.sudo().statement_line_ids.filtered(lambda l: "closing" in (l.payment_ref or ""))
+        self.assertEqual(selisih_jurnal.mapped("amount"), [-1000])
+        rekap = self.env["ub.laporan.kas"].with_user(self.hendra).search([("sesi", "=", sesi.name)])
+        self.assertEqual((rekap.kas_awal, rekap.tunai, rekap.edc, rekap.qris, rekap.kas_seharusnya, rekap.kas_dihitung,
+                          rekap.selisih_kas), (500000, 139000, 47000, 375000, 639000, 638000, -1000))
+        self.assertEqual(rekap.keterangan, "kurang uang receh")
 
     def test_pembayaran_kurang_ditolak(self):
         buka_sesi_kas(self.env_admin)

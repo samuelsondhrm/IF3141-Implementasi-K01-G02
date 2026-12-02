@@ -13,21 +13,50 @@ class PosSession(models.Model):
     ub_kas_seharusnya = fields.Monetary(string="Kas Seharusnya (saat tutup)", readonly=True, copy=False)
     ub_selisih_kas = fields.Monetary(string="Selisih Kas (saat tutup)", readonly=True, copy=False)
     ub_koreksi_ids = fields.One2many("ub.koreksi.kas", "session_id", string="Koreksi Kas", readonly=True)
+    # Kas awal (dan kas masuk/keluar) tercatat sebagai baris kas yang disembunyikan dari Admin oleh aturan rekam
+    # account.move (Purchase User / Invoice POS User). Tanpa sudo kas seharusnya kehilangan kas awal sehingga
+    # selisih dan jurnal selisih kas ikut salah.
+    cash_register_total_entry_encoding = fields.Monetary(compute_sudo=True)
+    cash_register_balance_end = fields.Monetary(compute_sudo=True)
+    cash_register_difference = fields.Monetary(compute_sudo=True)
 
     def _loader_params_res_partner(self):
         res = super()._loader_params_res_partner()
         res["search_params"]["fields"] += ["ub_persetujuan_data", "ub_persetujuan_promosi", "ub_status_member"]
         return res
 
+    def _ub_pesan_selisih_tanpa_keterangan(self):
+        self.ensure_one()
+        # Compute bawaan tidak bergantung pada kas dihitung (balance_end_real); hitung ulang agar tidak basi.
+        self.invalidate_recordset(["cash_register_balance_end", "cash_register_difference"])
+        selisih = self.cash_register_difference
+        if not self.config_id.cash_control or float_is_zero(selisih, precision_rounding=self.currency_id.rounding) \
+                or (self.closing_notes or "").strip():
+            return False
+        return _("Kas dihitung berbeda %(selisih)s dari kas seharusnya %(seharusnya)s. Isi keterangan selisih "
+                 "sebelum menutup sesi %(sesi)s.", selisih=_rupiah(selisih),
+                 seharusnya=_rupiah(self.cash_register_balance_end), sesi=self.name)
+
+    def close_session_from_ui(self, bank_payment_method_diff_pairs=None):
+        # Ditolak lewat respons (bukan exception) agar popup tutup kasir tetap terbuka dan pesannya terbaca.
+        pesan = self.state != "closed" and self._ub_pesan_selisih_tanpa_keterangan()
+        if pesan:
+            return {"successful": False, "title": _("Keterangan selisih kas wajib"), "message": pesan,
+                    "redirect": False}
+        return super().close_session_from_ui(bank_payment_method_diff_pairs)
+
     def _validate_session(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
         for sesi in self.filtered(lambda s: s.config_id.cash_control):
-            if not float_is_zero(sesi.cash_register_difference, precision_rounding=sesi.currency_id.rounding) \
-                    and not (sesi.closing_notes or "").strip():
-                raise UserError(_("Selisih kas %(selisih)s pada %(sesi)s wajib diberi keterangan sebelum sesi ditutup.",
-                                  selisih=sesi.cash_register_difference, sesi=sesi.name))
+            pesan = sesi._ub_pesan_selisih_tanpa_keterangan()
+            if pesan:
+                raise UserError(pesan)
             sesi.write({"ub_kas_seharusnya": sesi.cash_register_balance_end,
                         "ub_selisih_kas": sesi.cash_register_difference})
         return super()._validate_session(balancing_account, amount_to_balance, bank_payment_method_diffs)
+
+
+def _rupiah(nilai):
+    return "Rp {:,.0f}".format(nilai).replace(",", ".")
 
 
 class KoreksiKas(models.Model):
