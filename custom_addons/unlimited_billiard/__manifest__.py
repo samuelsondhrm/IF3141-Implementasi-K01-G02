@@ -38,5 +38,8 @@
         "point_of_sale._assets_pos": [
             "unlimited_billiard/static/src/**/*",
         ],
+        "web.assets_tests": [
+            "unlimited_billiard/static/tests/tours/**/*",
+        ],
     },
 }
