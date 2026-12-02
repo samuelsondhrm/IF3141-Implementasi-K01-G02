@@ -89,7 +89,7 @@
                 <field name="partner_id"/>
                 <filter name="filter_aktif" string="Sedang Berjalan" domain="[('status', '!=', 'selesai')]"/>
                 <filter name="filter_hari_ini" string="Hari Ini"
-                        domain="[('jam_mulai', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                        domain="[('jam_mulai', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
                 <group expand="0" string="Group By">
                     <filter name="group_meja" string="Meja" context="{'group_by': 'meja_id'}"/>
                     <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>

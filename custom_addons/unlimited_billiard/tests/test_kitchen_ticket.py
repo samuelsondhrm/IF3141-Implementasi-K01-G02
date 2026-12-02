@@ -153,3 +153,13 @@ class TestTiketKitchenProxy(HttpCase):
                          "tiket terkirim tidak ditimpa")
         self.authenticate("ujang.kitchen", "unlimited123")
         self.assertFalse(self._cetak({"action": "print_receipt", "receipt": jpeg_b64(), "ub_tiket_id": tiket.id}))
+
+
+class TestFilterHariIni(TransactionCase):
+    """FR-02 (D3): filter "Hari Ini" mulai pukul 00.00 waktu lokal pengguna, bukan 00.00 UTC (= 07.00 WIB)."""
+
+    def test_filter_hari_ini_memakai_hari_lokal(self):
+        rina = self.env.ref("unlimited_billiard.user_rina")
+        for model in ("ub.tiket.kitchen", "ub.sesi.meja"):
+            arch = self.env[model].with_user(rina).get_views([(False, "search")])["views"]["search"]["arch"]
+            self.assertIn("datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc()", arch, model)

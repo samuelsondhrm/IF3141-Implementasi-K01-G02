@@ -112,7 +112,7 @@
                 <filter name="filter_gagal" string="Belum/Gagal Terkirim" domain="[('status_kirim', '!=', 'terkirim')]"/>
                 <filter name="filter_cetak_ulang" string="Cetak Ulang" domain="[('is_cetak_ulang', '=', True)]"/>
                 <filter name="filter_hari_ini" string="Hari Ini"
-                        domain="[('create_date', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                        domain="[('create_date', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
             </search>
         </field>
     </record>
