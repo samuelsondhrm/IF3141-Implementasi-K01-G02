@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon tab browser memakai logo Unlimited Billiard & Cafe (logo perusahaan diisi di data/company.xml). -->
+<odoo>
+    <template id="ub_web_layout_favicon" inherit_id="web.layout">
+        <xpath expr="//link[@rel='shortcut icon']" position="attributes">
+            <attribute name="type">image/png</attribute>
+            <attribute name="t-att-href">x_icon or '/unlimited_billiard/static/img/favicon.png'</attribute>
+        </xpath>
+    </template>
+
+    <!-- Halaman POS punya ikon sendiri; ikon ukuran khusus dibuang agar browser tidak memilih ikon Odoo. -->
+    <template id="ub_pos_index_favicon" inherit_id="point_of_sale.index">
+        <xpath expr="//link[@sizes='196x196']" position="replace"/>
+        <xpath expr="//link[@sizes='128x128']" position="replace"/>
+        <xpath expr="//link[@sizes='76x76']" position="replace"/>
+        <xpath expr="//link[@sizes='120x120']" position="replace"/>
+        <xpath expr="//link[@sizes='152x152']" position="replace"/>
+        <xpath expr="//link[@rel='apple-touch-icon']" position="attributes">
+            <attribute name="href">/unlimited_billiard/static/img/favicon.png</attribute>
+        </xpath>
+        <xpath expr="//link[@href='/point_of_sale/static/src/img/favicon.ico']" position="attributes">
+            <attribute name="type">image/png</attribute>
+            <attribute name="href">/unlimited_billiard/static/img/favicon.png</attribute>
+        </xpath>
+    </template>
+</odoo>

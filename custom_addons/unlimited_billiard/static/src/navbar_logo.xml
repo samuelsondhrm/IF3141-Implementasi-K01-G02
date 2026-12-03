@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <!-- Logo di kiri atas POS: logo Odoo diganti logo Unlimited Billiard & Cafe. -->
+    <t t-name="unlimited_billiard.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//img[hasclass('pos-logo')]" position="attributes">
+            <attribute name="src">/unlimited_billiard/static/img/logo.png</attribute>
+            <attribute name="alt">Unlimited Billiard &amp; Cafe</attribute>
+        </xpath>
+    </t>
+</templates>

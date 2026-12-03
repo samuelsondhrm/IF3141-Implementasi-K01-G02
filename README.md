@@ -20,7 +20,7 @@ Kelompok **G02**, kelas **K01**.
 
 Unlimited Billiard & Cafe sudah memiliki POS yang mencatat waktu bermain dan pesanan. Namun data POS itu terputus dari stok Kitchen, pembelian, dan rekap kas. Akibatnya Manajer harus merekonsiliasi secara manual sebelum penggajian, stok tidak diketahui secara *real-time*, dan selisih kas tidak bisa ditelusuri ke *shift* tertentu. **Sistem Informasi Operasional Terintegrasi berbasis Odoo Community** (solusi SL-01) menyatukan pencatatan itu dalam satu basis data. Fungsi POS lama (*open table* per menit, tagihan gabungan) dipindahkan ke platform baru, bukan diciptakan dari nol.
 
-Sistem dibangun di atas Odoo 17.0 Community dengan modul standar `point_of_sale`, `pos_restaurant`, `pos_loyalty`, `pos_mrp`, `purchase_stock`, `contacts`, dan `l10n_id`. Pesanan F&B per meja, resep (BoM kit), pembelian dengan persetujuan Manajer, sesi kas, program poin, dan laporan memakai fitur bawaan yang dikonfigurasi. Kebutuhan yang tidak tersedia di Odoo dibuat sebagai satu modul kustom, `custom_addons/unlimited_billiard` (versi `17.0.3.0.0`, mengikuti M4 revisi final), yang juga memuat seluruh data awal dan akun demo. Modul ini berisi:
+Sistem dibangun di atas Odoo 17.0 Community dengan modul standar `point_of_sale`, `pos_restaurant`, `pos_loyalty`, `pos_mrp`, `purchase_stock`, `contacts`, dan `l10n_id`. Pesanan F&B per meja, resep (BoM kit), pembelian dengan persetujuan Manajer, sesi kas, program poin, dan laporan memakai fitur bawaan yang dikonfigurasi. Kebutuhan yang tidak tersedia di Odoo dibuat sebagai satu modul kustom, `custom_addons/unlimited_billiard` (versi `17.0.3.0.1`, mengikuti M4 revisi final), yang juga memuat seluruh data awal dan akun demo. Modul ini berisi:
 
 | Fitur | Model / komponen | FR |
 |---|---|---|
@@ -119,6 +119,7 @@ Catatan:
 - Uji coba tanpa menyentuh database kerja: tambahkan `-p <nama_lain>` (mis. `docker compose -p ubuji run --rm web odoo -d ub_uji ...`) supaya volume dan database terpisah.
 - **Upgrade dari 17.0.1.x** (migrasi `migrations/17.0.2.0.0`): akun demo dipindah ke satu grup bisnis (hak berlebih lama, mis. Owner = Inventory/Purchase Administrator, dicabut), ACL lama dihapus, akun demo tanpa email/kata sandi dilengkapi, kata sandi yang sudah ada tidak diubah. Pesanan lunas lama tidak dipotong ulang; pesanan draf lama dipotong bahannya saat disimpan/dibayar berikutnya (jumlahnya tercatat di log upgrade). Nomor ponsel ganda pada data lama ditandai `ub_duplikat_legacy`, tidak digabung otomatis.
 - **Upgrade dari 17.0.2.x** (migrasi `migrations/17.0.3.0.0`): jam Aturan Sewa Meja keempat pricelist bawaan diisi (10.30–14.30 Early Time, member sampai 19.00) hanya bila belum diatur, sehingga tagihan tidak berubah; baris *stock opname* lama ditandai Dihitung.
+- **Upgrade dari 17.0.3.0.0** (migrasi `migrations/17.0.3.0.1`): logo Unlimited Billiard & Cafe (`static/img/logo.png`) dipasang sebagai logo perusahaan utama (struk POS, laporan PDF, login, email), menimpa logo yang ada.
 
 ## Batasan Implementasi
 

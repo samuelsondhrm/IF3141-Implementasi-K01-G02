@@ -506,7 +506,7 @@
 
     <!-- ===== Menu utama Unlimited Billiard ===== -->
     <menuitem id="menu_ub_root" name="Unlimited Billiard" sequence="5"
-              web_icon="point_of_sale,static/description/icon.png"
+              web_icon="unlimited_billiard,static/description/icon.png"
               groups="unlimited_billiard.group_ub_owner,unlimited_billiard.group_ub_admin,unlimited_billiard.group_ub_kitchen"/>
 
     <menuitem id="menu_ub_operasional" name="Operasional" parent="menu_ub_root" sequence="10"
