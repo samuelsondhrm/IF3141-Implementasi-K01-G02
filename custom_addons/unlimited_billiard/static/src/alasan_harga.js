@@ -2,6 +2,7 @@
 
 import { _t } from "@web/core/l10n/translation";
 import { Component } from "@odoo/owl";
+import { patch } from "@web/core/utils/patch";
 import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { ProductScreen } from "@point_of_sale/app/screens/product_screen/product_screen";
 import { ErrorPopup } from "@point_of_sale/app/errors/popups/error_popup";
@@ -36,6 +37,17 @@ export class AlasanHargaButton extends Component {
         }
     }
 }
+
+// Odoo hanya menonaktifkan Price untuk kasir tanpa hak ubah harga; % Disc ikut dinonaktifkan agar diskon Admin tidak
+// sempat tampil terpasang lalu baru ditolak server saat disimpan/dibayar.
+patch(ProductScreen.prototype, {
+    getNumpadButtons() {
+        const buttons = super.getNumpadButtons();
+        const disc = buttons.find((b) => b.value === "discount");
+        disc.disabled ||= !this.pos.cashierHasPriceControlRights();
+        return buttons;
+    },
+});
 
 ProductScreen.addControlButton({
     component: AlasanHargaButton,

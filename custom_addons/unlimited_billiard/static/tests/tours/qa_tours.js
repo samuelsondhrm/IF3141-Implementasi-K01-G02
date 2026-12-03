@@ -176,22 +176,16 @@ tours.add("ub_qa_alasan_harga", {
     ].flat(Infinity),
 });
 
-// TC-PRICE-05: Admin tidak bisa mengubah harga (Price nonaktif, tanpa tombol Alasan Harga); diskon yang masih bisa
-// diketik Admin ditolak server.
+// TC-PRICE-05: Admin tidak bisa mengubah harga maupun diskon (Price dan % Disc nonaktif, tanpa tombol Alasan Harga).
+// Server tetap menolak bila diskon dikirim lewat jalur lain (test_audit_harga).
 tours.add("ub_qa_alasan_harga_admin", {
     test: true,
     steps: () => [
-        terimaPenolakanServer,
         FloorScreen.clickTable("Meja 04"),
         ProductScreen.clickDisplayedProduct("Es Teh Manis"),
         { trigger: "div.numpad button.col:contains('Price'):disabled", isCheck: true },
+        { trigger: "div.numpad button.col:contains('% Disc'):disabled", isCheck: true },
         { trigger: ".control-buttons:not(:has(.control-button:contains('Alasan Harga')))", isCheck: true },
-        ProductScreen.pressNumpad("% Disc"),
-        ProductScreen.modeIsActive("% Disc"),
-        ProductScreen.pressNumpad("1", "0"),
-        { content: "diskon 10%", trigger: ".orderline.selected:contains('7,200.00')", isCheck: true },
-        bayarTunai(),
-        popupError("Perubahan harga hanya oleh Manajer"),
     ].flat(Infinity),
 });
 

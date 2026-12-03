@@ -51,6 +51,10 @@ class TestAuditHarga(TransactionCase):
     def test_admin_tetap_ditolak(self):
         with self.assertRaises(UserError), self.cr.savepoint():
             kirim_pesanan(self.env(user=self.rina), self._data(self.rina, ALASAN), draft=True)
+        # Diskon saja (harga master) juga ditolak, walau tombol % Disc sudah nonaktif untuk Admin di POS.
+        diskon = data_pesanan(self.env(user=self.rina), [(self.kopi_susu, 1, {"discount": 10})], uid="uji-audit-02")
+        with self.assertRaisesRegex(UserError, "hanya oleh Manajer"), self.cr.savepoint():
+            kirim_pesanan(self.env(user=self.rina), diskon, draft=True)
         self.assertFalse(self.Audit.search_count([]))
 
     def test_audit_immutable_dan_akses(self):
